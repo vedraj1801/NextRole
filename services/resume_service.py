@@ -7,6 +7,7 @@ Now supports JD-based analysis for the SPA frontend.
 
 import os
 import re
+from datetime import datetime
 from modules.resume_parser import parse_resume
 from modules.skill_extractor import extract_skills, get_skill_count_by_category
 from modules.job_matcher import match_jobs, get_missing_skills_for_top_jobs, match_jd
@@ -69,7 +70,7 @@ def _extract_experience_years(raw_text):
     total = 0
     for start, end in year_ranges:
         s = 2000 + int(start)
-        e = 2000 + int(end) if end else 2026
+        e = 2000 + int(end) if end else datetime.now().year
         total += e - s + 1
     return min(total, 30)
 

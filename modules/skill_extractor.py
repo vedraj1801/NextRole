@@ -16,9 +16,15 @@ from spacy.matcher import PhraseMatcher
 try:
     nlp = spacy.load("en_core_web_sm")
 except OSError:
-    from spacy.cli import download
-    download("en_core_web_sm")
-    nlp = spacy.load("en_core_web_sm")
+    try:
+        from spacy.cli import download
+        download("en_core_web_sm")
+        nlp = spacy.load("en_core_web_sm")
+    except Exception:
+        raise RuntimeError(
+            "Failed to load spaCy model 'en_core_web_sm'. "
+            "Install it with: python -m spacy download en_core_web_sm"
+        )
 
 # ============================================
 # SKILL DICTIONARIES — comprehensive lists
@@ -224,14 +230,14 @@ def extract_skills(text):
 
 
 def _find_canonical(text, skill_list):
-    """Find the canonical form of a skill from our dictionary."""
+    """Find the canonical form of a skill from our dictionary. Returns None if not found."""
     text_lower = text.lower().strip()
     for skill in skill_list:
         if text_lower == skill.lower():
             return skill
         if text_lower in skill.lower() or skill.lower() in text_lower:
             return skill
-    return text_lower
+    return None
 
 
 def _deduplicate_skills(skills):

@@ -206,8 +206,7 @@ def match_jd(resume_skills, jd_text, resume_text=""):
         if skill in jd_lower:
             jd_skills.add(skill)
 
-    # Also extract multi-word skills via n-gram matching
-    jd_words = set(jd_lower.split())
+    # Also extract multi-word skills via substring matching
     for skill in resume_skills_lower:
         if skill in jd_lower:
             jd_skills.add(skill)
