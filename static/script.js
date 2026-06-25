@@ -79,6 +79,134 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
   // ============================================
+  // 1b. STARFIELD CANVAS — dreamy background
+  // ============================================
+  const starfieldCanvas = document.getElementById('starfield');
+  if (starfieldCanvas) {
+    const sCtx = starfieldCanvas.getContext('2d');
+    let stars = [];
+    const STAR_COUNT = 80;
+    let starRaf = null;
+
+    function resizeStarfield() {
+      starfieldCanvas.width = window.innerWidth;
+      starfieldCanvas.height = window.innerHeight;
+    }
+
+    function initStars() {
+      stars = [];
+      for (let i = 0; i < STAR_COUNT; i++) {
+        stars.push({
+          x: Math.random() * starfieldCanvas.width,
+          y: Math.random() * starfieldCanvas.height,
+          r: Math.random() * 1.2 + 0.2,
+          o: Math.random() * 0.5 + 0.1,
+          speed: Math.random() * 0.15 + 0.02,
+          phase: Math.random() * Math.PI * 2,
+        });
+      }
+    }
+
+    function drawStars(time) {
+      sCtx.clearRect(0, 0, starfieldCanvas.width, starfieldCanvas.height);
+      for (let i = 0; i < stars.length; i++) {
+        const s = stars[i];
+        const twinkle = Math.sin(time * 0.001 * s.speed + s.phase) * 0.3 + 0.7;
+        sCtx.beginPath();
+        sCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        sCtx.fillStyle = `rgba(255,255,255,${s.o * twinkle})`;
+        sCtx.fill();
+      }
+      starRaf = requestAnimationFrame(drawStars);
+    }
+
+    resizeStarfield();
+    initStars();
+    drawStars(0);
+
+    let sfResizeTimer;
+    window.addEventListener('resize', () => {
+      clearTimeout(sfResizeTimer);
+      sfResizeTimer = setTimeout(() => { resizeStarfield(); initStars(); }, 150);
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        cancelAnimationFrame(starRaf);
+        starRaf = null;
+      } else if (!starRaf) {
+        drawStars(0);
+      }
+    });
+  }
+
+
+  // ============================================
+  // 1c. ANIMATE-ON-SCROLL — class-based reveal
+  // ============================================
+  const animateOnScrollObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const delay = entry.target.getAttribute('data-delay') || 0;
+        setTimeout(() => {
+          entry.target.classList.add('visible');
+        }, parseInt(delay));
+        animateOnScrollObserver.unobserve(entry.target);
+      }
+    });
+  }, {
+    threshold: 0.06,
+    rootMargin: '0px 0px -30px 0px',
+  });
+
+  document.querySelectorAll('.animate-on-scroll').forEach(el => {
+    animateOnScrollObserver.observe(el);
+  });
+
+
+  // ============================================
+  // 1d. RESULT PAGE — score ring + mini-bar fill
+  // ============================================
+  const scoreRingFill = document.querySelector('.score-ring-fill');
+  if (scoreRingFill) {
+    const scoreTarget = parseInt(scoreRingFill.getAttribute('data-score')) || 0;
+    const circumference = 2 * Math.PI * 68;
+    scoreRingFill.style.strokeDasharray = circumference;
+    scoreRingFill.style.strokeDashoffset = circumference;
+
+    setTimeout(() => {
+      const offset = circumference - (scoreTarget / 100) * circumference;
+      scoreRingFill.style.strokeDashoffset = offset;
+    }, 300);
+  }
+
+  const scoreNumber = document.getElementById('score-number');
+  if (scoreNumber) {
+    const target = parseInt(scoreNumber.getAttribute('data-target')) || 0;
+    const duration = 2000;
+    const startTime = performance.now();
+    function ease(t) { return t === 1 ? 1 : 1 - Math.pow(2, -10 * t); }
+    function animateCount(now) {
+      const progress = Math.min((now - startTime) / duration, 1);
+      scoreNumber.textContent = Math.floor(ease(progress) * target);
+      if (progress < 1) requestAnimationFrame(animateCount);
+      else scoreNumber.textContent = target;
+    }
+    setTimeout(() => requestAnimationFrame(animateCount), 400);
+  }
+
+  document.querySelectorAll('.mini-bar-fill').forEach(bar => {
+    const fill = bar.getAttribute('data-fill');
+    if (fill) {
+      bar.style.width = '0';
+      setTimeout(() => {
+        bar.style.width = fill + '%';
+      }, 500);
+    }
+  });
+
+
+  // ============================================
   // 2. SCROLL REVEAL — staggered, early trigger
   // ============================================
   const revealObserver = new IntersectionObserver((entries) => {
