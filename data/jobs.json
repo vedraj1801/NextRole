@@ -1,0 +1,137 @@
+[
+  {
+    "id": 1,
+    "title": "Senior Full Stack Developer",
+    "company": "TechCorp Inc.",
+    "location": "Remote",
+    "description": "Build and maintain web applications using React, Node.js, and cloud services. Lead a team of developers and architect scalable solutions.",
+    "required_skills": ["javascript", "react", "node.js", "typescript", "sql", "git", "rest api", "html", "css", "docker", "aws", "mongodb", "graphql", "linux"],
+    "category": "Software Engineering"
+  },
+  {
+    "id": 2,
+    "title": "Machine Learning Engineer",
+    "company": "DataAI Labs",
+    "location": "Bangalore, India",
+    "description": "Design and deploy machine learning models for NLP and computer vision. Work with large datasets and production ML pipelines.",
+    "required_skills": ["python", "machine learning", "tensorflow", "pytorch", "scikit-learn", "sql", "numpy", "pandas", "docker", "git", "deep learning", "nlp"],
+    "category": "Artificial Intelligence"
+  },
+  {
+    "id": 3,
+    "title": "Cloud Solutions Architect",
+    "company": "CloudScale Solutions",
+    "location": "Hybrid",
+    "description": "Design cloud infrastructure on AWS/Azure. Migrate legacy systems to cloud and optimize costs.",
+    "required_skills": ["aws", "azure", "terraform", "docker", "kubernetes", "python", "linux", " networking", "ci/cd", "microservices", "security"],
+    "category": "Cloud & DevOps"
+  },
+  {
+    "id": 4,
+    "title": "Frontend Developer",
+    "company": "PixelCraft Studios",
+    "location": "Remote",
+    "description": "Create beautiful, responsive web interfaces. Collaborate with designers to implement pixel-perfect UIs.",
+    "required_skills": ["html", "css", "javascript", "react", "typescript", "tailwind css", "git", "figma", "responsive design", "rest api"],
+    "category": "Software Engineering"
+  },
+  {
+    "id": 5,
+    "title": "Data Scientist",
+    "company": "Insight Analytics",
+    "location": "New York, USA",
+    "description": "Analyze large datasets to extract business insights. Build predictive models and data visualizations.",
+    "required_skills": ["python", "sql", "machine learning", "pandas", "numpy", "matplotlib", "scikit-learn", "statistics", "tableau", "r"],
+    "category": "Data Science"
+  },
+  {
+    "id": 6,
+    "title": "DevOps Engineer",
+    "company": "InfraOps Global",
+    "location": "Remote",
+    "description": "Manage CI/CD pipelines, automate infrastructure, and ensure system reliability and uptime.",
+    "required_skills": ["docker", "kubernetes", "aws", "linux", "python", "jenkins", "terraform", "ansible", "ci/cd", "git", "bash", "monitoring"],
+    "category": "Cloud & DevOps"
+  },
+  {
+    "id": 7,
+    "title": "Backend Developer",
+    "company": "ServerStack Inc.",
+    "location": "Berlin, Germany",
+    "description": "Build robust backend services and RESTful APIs. Optimize database queries and handle high-traffic systems.",
+    "required_skills": ["python", "java", "sql", "postgresql", "redis", "rest api", "docker", "git", "linux", "microservices", "mongodb"],
+    "category": "Software Engineering"
+  },
+  {
+    "id": 8,
+    "title": "AI Research Scientist",
+    "company": "DeepMind Labs",
+    "location": "London, UK",
+    "description": "Conduct cutting-edge research in artificial intelligence. Publish papers and develop novel algorithms.",
+    "required_skills": ["python", "machine learning", "deep learning", "tensorflow", "pytorch", "mathematics", "statistics", "nlp", "computer vision", "research"],
+    "category": "Artificial Intelligence"
+  },
+  {
+    "id": 9,
+    "title": "Mobile App Developer",
+    "company": "AppForge Technologies",
+    "location": "San Francisco, USA",
+    "description": "Develop cross-platform mobile applications. Work with React Native and Flutter to build beautiful mobile experiences.",
+    "required_skills": ["javascript", "react native", "flutter", "dart", "swift", "kotlin", "firebase", "git", "rest api", "mobile development", "ui/ux"],
+    "category": "Software Engineering"
+  },
+  {
+    "id": 10,
+    "title": "Cybersecurity Analyst",
+    "company": "SecureNet Global",
+    "location": "Washington DC, USA",
+    "description": "Monitor security systems, conduct vulnerability assessments, and respond to security incidents.",
+    "required_skills": ["network security", "linux", "python", "firewall", "siem", "penetration testing", "risk assessment", "compliance", "incident response", "aws"],
+    "category": "Security"
+  },
+  {
+    "id": 11,
+    "title": "Product Manager",
+    "company": "InnovateTech",
+    "location": "Remote",
+    "description": "Define product strategy, prioritize features, and work with engineering teams to deliver products that delight users.",
+    "required_skills": ["agile", "scrum", "jira", "product strategy", "data analysis", "sql", "communication", "leadership", "wireframing", "user research"],
+    "category": "Product"
+  },
+  {
+    "id": 12,
+    "title": "Data Engineer",
+    "company": "Pipeline.io",
+    "location": "Austin, USA",
+    "description": "Build and maintain data pipelines. Design data warehouses and ensure data quality across the organization.",
+    "required_skills": ["python", "sql", "apache spark", "airflow", "aws", "snowflake", "etl", "docker", "kafka", "scala", "linux"],
+    "category": "Data Science"
+  },
+  {
+    "id": 13,
+    "title": "QA Automation Engineer",
+    "company": "TestPro Solutions",
+    "location": "Remote",
+    "description": "Design and implement automated test suites. Ensure software quality through CI/CD integrated testing.",
+    "required_skills": ["python", "selenium", "pytest", "javascript", "git", "ci/cd", "jira", "api testing", "sql", "linux"],
+    "category": "Quality Assurance"
+  },
+  {
+    "id": 14,
+    "title": "Blockchain Developer",
+    "company": "ChainLink Labs",
+    "location": "Remote",
+    "description": "Develop smart contracts and decentralized applications. Build Web3 solutions on Ethereum and Solana.",
+    "required_skills": ["solidity", "javascript", "python", "web3.js", "ethereum", "rust", "git", "linux", "smart contracts", "cryptography"],
+    "category": "Web3"
+  },
+  {
+    "id": 15,
+    "title": "Site Reliability Engineer",
+    "company": "UptimeGlobal",
+    "location": "Remote",
+    "description": "Ensure system reliability, automate operations, and build monitoring infrastructure for large-scale systems.",
+    "required_skills": ["linux", "python", "docker", "kubernetes", "aws", "terraform", "monitoring", "bash", "ci/cd", "prometheus", "grafana"],
+    "category": "Cloud & DevOps"
+  }
+]

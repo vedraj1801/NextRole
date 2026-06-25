@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NextRole — AI Resume Analyzer & Job Recommendations</title>
+  <meta name="description" content="Upload your resume and let AI analyze your skills, score your profile, and recommend the best jobs for you." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+
+  <!-- ===== GLOBAL DREAMY BACKGROUND ===== -->
+  <div class="dream-bg" aria-hidden="true">
+    <div class="dream-orb orb-1"></div>
+    <div class="dream-orb orb-2"></div>
+    <div class="dream-orb orb-3"></div>
+    <div class="dream-orb orb-4"></div>
+    <div class="dream-orb orb-5"></div>
+    <canvas id="starfield" class="starfield-canvas"></canvas>
+    <div class="noise-overlay"></div>
+  </div>
+
+  <!-- ===== NAVIGATION ===== -->
+  <nav id="navbar" class="navbar">
+    <div class="nav-container">
+      <a href="/" class="nav-logo">
+        <span class="logo-icon">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+            <circle cx="14" cy="14" r="12" stroke="url(#logoGrad)" stroke-width="2.5" />
+            <path d="M10 18L14 8L18 18" stroke="url(#logoGrad)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="14" cy="14" r="3" fill="url(#logoGrad)" />
+            <defs>
+              <linearGradient id="logoGrad" x1="0" y1="0" x2="28" y2="28">
+                <stop stop-color="#a78bfa" />
+                <stop offset="1" stop-color="#60a5fa" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </span>
+        <span class="logo-text">Next<span class="logo-accent">Role</span></span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="#hero">Home</a></li>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#upload">Analyze</a></li>
+        <li><a href="#how-it-works">How It Works</a></li>
+      </ul>
+      <a href="#upload" class="nav-cta">
+        <span class="cta-glow"></span>
+        Get Started
+      </a>
+      <button id="mobile-menu-btn" class="mobile-menu-btn" aria-label="Toggle mobile menu">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+    <div id="mobile-menu" class="mobile-menu">
+      <ul>
+        <li><a href="#hero">Home</a></li>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#upload">Analyze</a></li>
+        <li><a href="#how-it-works">How It Works</a></li>
+        <li><a href="#upload" class="nav-cta">Get Started</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- ===== HERO SECTION ===== -->
+  <section id="hero" class="hero">
+    <div class="hero-content">
+      <div class="hero-badge animate-on-scroll">
+        <span class="badge-pulse"></span>
+        <span class="badge-text">NLP-Powered Career Intelligence</span>
+      </div>
+      <h1 class="hero-title animate-on-scroll">
+        <span class="title-line">Find Your</span>
+        <span class="gradient-text-animated" id="typed-text"></span>
+        <span class="typing-cursor">|</span>
+      </h1>
+      <p class="hero-subtitle animate-on-scroll">
+        Upload your resume and let our NLP engine analyze your skills using spaCy,
+        score your profile with TF-IDF matching, and recommend the perfect career opportunities.
+      </p>
+      <div class="hero-actions animate-on-scroll">
+        <a href="#upload" class="btn btn-primary btn-glow">
+          <span class="btn-shimmer"></span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+          Upload Resume
+        </a>
+        <a href="#how-it-works" class="btn btn-ghost">
+          See How It Works
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="5" y1="12" x2="19" y2="12" />
+            <polyline points="12 5 19 12 12 19" />
+          </svg>
+        </a>
+      </div>
+      <div class="hero-tech-stack animate-on-scroll">
+        <span class="tech-badge">spaCy NLP</span>
+        <span class="tech-badge">scikit-learn</span>
+        <span class="tech-badge">TF-IDF</span>
+        <span class="tech-badge">Cosine Similarity</span>
+        <span class="tech-badge">PyPDF2</span>
+        <span class="tech-badge">Flask</span>
+      </div>
+    </div>
+
+    <div class="floating-elements">
+      <div class="float-card float-card-1">
+        <div class="float-card-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        </div>
+        <span>spaCy NLP</span>
+      </div>
+      <div class="float-card float-card-2">
+        <div class="float-card-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        </div>
+        <span>AI Scoring</span>
+      </div>
+      <div class="float-card float-card-3">
+        <div class="float-card-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+        </div>
+        <span>Job Matching</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== FEATURES SECTION ===== -->
+  <section id="features" class="features">
+    <div class="container">
+      <div class="section-header animate-on-scroll">
+        <span class="section-tag">Features</span>
+        <h2 class="section-title">Powered by <span class="gradient-text-animated">Intelligent NLP</span></h2>
+        <p class="section-subtitle">Our system uses spaCy NLP, TF-IDF vectorization, and cosine similarity for real AI-powered analysis.</p>
+      </div>
+      <div class="features-grid">
+        <div class="feature-card glass-card animate-on-scroll" data-delay="0">
+          <div class="card-glow"></div>
+          <div class="feature-icon">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <line x1="16" y1="13" x2="8" y2="13" />
+              <line x1="16" y1="17" x2="8" y2="17" />
+            </svg>
+          </div>
+          <h3>Smart PDF Parsing</h3>
+          <p>PyPDF2 extracts text from your resume with intelligent structure detection for sections like Skills, Experience, and Education.</p>
+        </div>
+        <div class="feature-card glass-card animate-on-scroll" data-delay="100">
+          <div class="card-glow"></div>
+          <div class="feature-icon">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+            </svg>
+          </div>
+          <h3>NLP Skill Extraction</h3>
+          <p>spaCy's PhraseMatcher with lemmatization detects 200+ technical skills, soft skills, and certifications from your resume text.</p>
+        </div>
+        <div class="feature-card glass-card animate-on-scroll" data-delay="200">
+          <div class="card-glow"></div>
+          <div class="feature-icon">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="2" y1="12" x2="22" y2="12" />
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+            </svg>
+          </div>
+          <h3>TF-IDF Job Matching</h3>
+          <p>Scikit-learn's TF-IDF vectorizer and cosine similarity engine match your profile against our job database with precision.</p>
+        </div>
+        <div class="feature-card glass-card animate-on-scroll" data-delay="300">
+          <div class="card-glow"></div>
+          <div class="feature-icon">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+            </svg>
+          </div>
+          <h3>Skill Gap Analysis</h3>
+          <p>Discover exactly which skills you're missing for your dream jobs with a detailed breakdown and personalized improvement tips.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== HOW IT WORKS ===== -->
+  <section id="how-it-works" class="how-it-works">
+    <div class="container">
+      <div class="section-header animate-on-scroll">
+        <span class="section-tag">Process</span>
+        <h2 class="section-title">How <span class="gradient-text-animated">NextRole</span> Works</h2>
+        <p class="section-subtitle">Three simple steps powered by real NLP technology.</p>
+      </div>
+      <div class="steps-timeline">
+        <div class="step-card glass-card animate-on-scroll" data-delay="0">
+          <div class="step-number-bubble">1</div>
+          <div class="step-icon-wrap">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="url(#sGrad1)" stroke-width="1.5">
+              <defs><linearGradient id="sGrad1" x1="0" y1="0" x2="24" y2="24"><stop stop-color="#a78bfa"/><stop offset="1" stop-color="#60a5fa"/></linearGradient></defs>
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </div>
+          <h3>Upload Resume</h3>
+          <p>Drag & drop or browse to upload your PDF. PyPDF2 extracts all text content.</p>
+        </div>
+        <div class="step-card glass-card animate-on-scroll" data-delay="150">
+          <div class="step-number-bubble">2</div>
+          <div class="step-icon-wrap">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="url(#sGrad2)" stroke-width="1.5">
+              <defs><linearGradient id="sGrad2" x1="0" y1="0" x2="24" y2="24"><stop stop-color="#c084fc"/><stop offset="1" stop-color="#f472b6"/></linearGradient></defs>
+              <circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>
+            </svg>
+          </div>
+          <h3>NLP Analyzes</h3>
+          <p>spaCy extracts skills with lemmatization. TF-IDF matches against job listings.</p>
+        </div>
+        <div class="step-card glass-card animate-on-scroll" data-delay="300">
+          <div class="step-number-bubble">3</div>
+          <div class="step-icon-wrap">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="url(#sGrad3)" stroke-width="1.5">
+              <defs><linearGradient id="sGrad3" x1="0" y1="0" x2="24" y2="24"><stop stop-color="#60a5fa"/><stop offset="1" stop-color="#34d399"/></linearGradient></defs>
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+            </svg>
+          </div>
+          <h3>Get Results</h3>
+          <p>View your AI score, extracted skills, job matches, and improvement tips.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== UPLOAD SECTION ===== -->
+  <section id="upload" class="upload-section">
+    <div class="container">
+      <div class="section-header animate-on-scroll">
+        <span class="section-tag">Analyze</span>
+        <h2 class="section-title">Upload Your <span class="gradient-text-animated">Resume</span></h2>
+        <p class="section-subtitle">Drop your PDF resume below and let our NLP engine do the analysis.</p>
+      </div>
+
+      <!-- Flash Messages -->
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="flash-message flash-{{ category }} animate-on-scroll">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                {% if category == 'error' %}
+                  <circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>
+                {% else %}
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+                {% endif %}
+              </svg>
+              <span>{{ message }}</span>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      <div class="upload-area-wrapper animate-on-scroll">
+        <form id="upload-form" action="{{ url_for('analyze') }}" method="POST" enctype="multipart/form-data">
+          <div id="upload-area" class="upload-area glass-card">
+            <div class="upload-border-glow"></div>
+            <div class="upload-content">
+              <div class="upload-icon-wrap">
+                <div class="upload-icon-rings">
+                  <div class="ring ring-1"></div>
+                  <div class="ring ring-2"></div>
+                </div>
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="url(#uploadGrad)" stroke-width="1.2">
+                  <defs>
+                    <linearGradient id="uploadGrad" x1="0" y1="0" x2="24" y2="24">
+                      <stop stop-color="#a78bfa" />
+                      <stop offset="1" stop-color="#60a5fa" />
+                    </linearGradient>
+                  </defs>
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 8 12 3 7 8" />
+                  <line x1="12" y1="3" x2="12" y2="15" />
+                </svg>
+              </div>
+              <h3>Drag & Drop your resume here</h3>
+              <p>or <span class="upload-browse">browse files</span></p>
+              <span class="upload-hint">Supports PDF files up to 10MB</span>
+              <input type="file" id="file-input" name="resume" accept=".pdf" hidden />
+            </div>
+          </div>
+          <div id="file-info" class="file-info glass-card hidden">
+            <div class="file-icon">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+              </svg>
+            </div>
+            <div class="file-details">
+              <span id="file-name" class="file-name">resume.pdf</span>
+              <span id="file-size" class="file-size">0 MB</span>
+            </div>
+            <button type="button" id="remove-file" class="remove-file" aria-label="Remove file">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <button type="submit" id="analyze-btn" class="btn btn-primary btn-glow btn-analyze hidden">
+            <span class="btn-shimmer"></span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            Analyze with AI
+          </button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== PROCESSING OVERLAY ===== -->
+  <div id="processing-overlay" class="processing-overlay hidden">
+    <div class="processing-card glass-card">
+      <div class="processing-spinner">
+        <div class="spinner-orbit orbit-1"><div class="orbit-dot"></div></div>
+        <div class="spinner-orbit orbit-2"><div class="orbit-dot"></div></div>
+        <div class="spinner-orbit orbit-3"><div class="orbit-dot"></div></div>
+        <div class="spinner-core">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="url(#spinGrad)" stroke-width="1.5">
+            <defs><linearGradient id="spinGrad"><stop stop-color="#a78bfa"/><stop offset="1" stop-color="#60a5fa"/></linearGradient></defs>
+            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+          </svg>
+        </div>
+      </div>
+      <h3 id="processing-text" class="gradient-text-animated">Analyzing your resume using NLP...</h3>
+      <div class="processing-steps">
+        <div class="p-step active" id="p-step-1">
+          <span class="p-step-dot"></span>
+          <span>Extracting text with PyPDF2</span>
+        </div>
+        <div class="p-step" id="p-step-2">
+          <span class="p-step-dot"></span>
+          <span>Running spaCy NLP extraction</span>
+        </div>
+        <div class="p-step" id="p-step-3">
+          <span class="p-step-dot"></span>
+          <span>TF-IDF matching with jobs</span>
+        </div>
+        <div class="p-step" id="p-step-4">
+          <span class="p-step-dot"></span>
+          <span>Generating recommendations</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== FOOTER ===== -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-content">
+        <div class="footer-brand">
+          <a href="/" class="nav-logo">
+            <span class="logo-icon">
+              <svg width="24" height="24" viewBox="0 0 28 28" fill="none">
+                <circle cx="14" cy="14" r="12" stroke="url(#logoGrad2)" stroke-width="2.5"/>
+                <path d="M10 18L14 8L18 18" stroke="url(#logoGrad2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="14" cy="14" r="3" fill="url(#logoGrad2)"/>
+                <defs><linearGradient id="logoGrad2" x1="0" y1="0" x2="28" y2="28"><stop stop-color="#a78bfa"/><stop offset="1" stop-color="#60a5fa"/></linearGradient></defs>
+              </svg>
+            </span>
+            <span class="logo-text">Next<span class="logo-accent">Role</span></span>
+          </a>
+          <p>NLP-powered resume analysis and job matching. Built with spaCy, scikit-learn, and Flask.</p>
+        </div>
+        <div class="footer-links">
+          <h4>Tech Stack</h4>
+          <span>Python + Flask</span>
+          <span>spaCy NLP</span>
+          <span>scikit-learn</span>
+          <span>PyPDF2</span>
+        </div>
+        <div class="footer-links">
+          <h4>Features</h4>
+          <a href="#features">NLP Analysis</a>
+          <a href="#how-it-works">How It Works</a>
+          <a href="#upload">Upload Resume</a>
+        </div>
+        <div class="footer-links">
+          <h4>Project</h4>
+          <span>Final Year Project</span>
+          <span>Offline AI System</span>
+          <span>No API Keys Needed</span>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>&copy; 2026 NextRole. AI Resume Analyzer & Job Recommendation System.</p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
