@@ -6,17 +6,22 @@
 document.addEventListener('DOMContentLoaded', () => {
 
   // ============================================
-  // 1. PARTICLE CANVAS (monochrome)
+  // 1. PARTICLE CANVAS (monochrome, offscreen buffer)
   // ============================================
   const canvas = document.getElementById('particle-canvas');
   if (canvas) {
     const ctx = canvas.getContext('2d');
+    const offscreen = document.createElement('canvas');
+    const offCtx = offscreen.getContext('2d');
     let particles = [];
-    const COUNT = 80;
+    const COUNT = 70;
+    let rafId = null;
 
     function resize() {
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
+      offscreen.width = canvas.width;
+      offscreen.height = canvas.height;
     }
 
     function init() {
@@ -25,62 +30,162 @@ document.addEventListener('DOMContentLoaded', () => {
         particles.push({
           x: Math.random() * canvas.width,
           y: Math.random() * canvas.height,
-          r: Math.random() * 1.5 + 0.3,
-          dx: (Math.random() - 0.5) * 0.3,
-          dy: (Math.random() - 0.5) * 0.3,
-          o: Math.random() * 0.4 + 0.1,
+          r: Math.random() * 1.4 + 0.3,
+          dx: (Math.random() - 0.5) * 0.25,
+          dy: (Math.random() - 0.5) * 0.25,
+          o: Math.random() * 0.35 + 0.08,
         });
       }
     }
 
     function draw() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      particles.forEach(p => {
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(255,255,255,${p.o})`;
-        ctx.fill();
+      offCtx.clearRect(0, 0, offscreen.width, offscreen.height);
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        offCtx.beginPath();
+        offCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        offCtx.fillStyle = `rgba(255,255,255,${p.o})`;
+        offCtx.fill();
         p.x += p.dx;
         p.y += p.dy;
-        if (p.x < 0 || p.x > canvas.width) p.dx *= -1;
-        if (p.y < 0 || p.y > canvas.height) p.dy *= -1;
-      });
-      requestAnimationFrame(draw);
+        if (p.x < 0 || p.x > offscreen.width) p.dx *= -1;
+        if (p.y < 0 || p.y > offscreen.height) p.dy *= -1;
+      }
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(offscreen, 0, 0);
+      rafId = requestAnimationFrame(draw);
     }
 
     resize();
     init();
     draw();
-    window.addEventListener('resize', () => { resize(); init(); });
+
+    let resizeTimer;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => { resize(); init(); }, 150);
+    });
+
+    // Pause when not visible
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      } else if (!rafId) {
+        draw();
+      }
+    });
   }
 
 
   // ============================================
-  // 2. SCROLL REVEAL
+  // 2. SCROLL REVEAL — staggered, early trigger
   // ============================================
   const revealObserver = new IntersectionObserver((entries) => {
     entries.forEach(entry => {
       if (entry.isIntersecting) {
-        entry.target.classList.add('revealed');
+        // Stagger siblings in the same parent
+        const parent = entry.target.parentElement;
+        const siblings = parent ? Array.from(parent.querySelectorAll('[data-reveal]')) : [];
+        const idx = siblings.indexOf(entry.target);
+        const delay = idx >= 0 ? idx * 60 : 0;
+
+        setTimeout(() => {
+          entry.target.classList.add('revealed');
+        }, delay);
+
         revealObserver.unobserve(entry.target);
       }
     });
-  }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+  }, {
+    threshold: 0.08,
+    rootMargin: '0px 0px -20px 0px',
+  });
 
   document.querySelectorAll('[data-reveal]').forEach(el => revealObserver.observe(el));
 
 
   // ============================================
-  // 3. NAVBAR SCROLL
+  // 3. THROTTLED SCROLL — navbar + active link
   // ============================================
   const navbar = document.getElementById('navbar');
+  const navLinks = document.querySelectorAll('.nav-links a[href^="#"]');
+  const sections = document.querySelectorAll('.section[id]');
+  let lastScroll = 0;
+  let ticking = false;
+
+  function onScroll() {
+    const y = window.scrollY;
+
+    // Navbar background
+    navbar.classList.toggle('scrolled', y > 50);
+
+    // Active section tracking
+    let current = '';
+    sections.forEach(sec => {
+      const top = sec.offsetTop - navbar.offsetHeight - 80;
+      if (y >= top) current = sec.getAttribute('id');
+    });
+
+    navLinks.forEach(link => {
+      link.classList.toggle('active', link.getAttribute('href') === '#' + current);
+    });
+
+    lastScroll = y;
+    ticking = false;
+  }
+
   window.addEventListener('scroll', () => {
-    navbar.classList.toggle('scrolled', window.scrollY > 50);
+    if (!ticking) {
+      requestAnimationFrame(onScroll);
+      ticking = true;
+    }
   }, { passive: true });
+
+  // Initial call
+  onScroll();
 
 
   // ============================================
-  // 4. FILE UPLOAD (drag & drop + click)
+  // 4. CUSTOM SMOOTH SCROLL — eased, not CSS only
+  // ============================================
+  function smoothScrollTo(target, duration) {
+    const start = window.scrollY;
+    const dist = target - start;
+    const startTime = performance.now();
+
+    function ease(t) {
+      // easeOutExpo
+      return t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
+    }
+
+    function step(now) {
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      window.scrollTo(0, start + dist * ease(progress));
+      if (progress < 1) requestAnimationFrame(step);
+    }
+
+    requestAnimationFrame(step);
+  }
+
+  document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+    anchor.addEventListener('click', function (e) {
+      e.preventDefault();
+      const id = this.getAttribute('href');
+      if (id === '#') return;
+      const target = document.querySelector(id);
+      if (target) {
+        const offset = navbar.offsetHeight + 16;
+        const top = target.getBoundingClientRect().top + window.scrollY - offset;
+        smoothScrollTo(top, 600);
+      }
+    });
+  });
+
+
+  // ============================================
+  // 5. FILE UPLOAD (drag & drop + click)
   // ============================================
   const uploadArea = document.getElementById('upload-area');
   const fileInput = document.getElementById('file-input');
@@ -113,6 +218,15 @@ document.addEventListener('DOMContentLoaded', () => {
     uploadArea.classList.add('hidden');
     fileInfo.classList.remove('hidden');
     analyzeBtn.disabled = false;
+
+    // Smooth transition
+    fileInfo.style.opacity = '0';
+    fileInfo.style.transform = 'translateY(8px)';
+    requestAnimationFrame(() => {
+      fileInfo.style.transition = 'opacity 0.4s cubic-bezier(0.22,1,0.36,1), transform 0.4s cubic-bezier(0.22,1,0.36,1)';
+      fileInfo.style.opacity = '1';
+      fileInfo.style.transform = 'translateY(0)';
+    });
   }
 
   if (uploadArea && fileInput) {
@@ -131,15 +245,26 @@ document.addEventListener('DOMContentLoaded', () => {
     removeFile.addEventListener('click', () => {
       selectedFile = null;
       fileInput.value = '';
-      fileInfo.classList.add('hidden');
-      uploadArea.classList.remove('hidden');
-      analyzeBtn.disabled = true;
+      fileInfo.style.opacity = '0';
+      fileInfo.style.transform = 'translateY(8px)';
+      setTimeout(() => {
+        fileInfo.classList.add('hidden');
+        uploadArea.classList.remove('hidden');
+        uploadArea.style.opacity = '0';
+        uploadArea.style.transform = 'translateY(8px)';
+        requestAnimationFrame(() => {
+          uploadArea.style.transition = 'opacity 0.4s cubic-bezier(0.22,1,0.36,1), transform 0.4s cubic-bezier(0.22,1,0.36,1)';
+          uploadArea.style.opacity = '1';
+          uploadArea.style.transform = 'translateY(0)';
+        });
+        analyzeBtn.disabled = true;
+      }, 300);
     });
   }
 
 
   // ============================================
-  // 5. JD TEXTAREA — character counter + auto-expand
+  // 6. JD TEXTAREA — character counter + auto-expand
   // ============================================
   const jdTextarea = document.getElementById('jd-textarea');
   const jdCharCount = document.getElementById('jd-char-count');
@@ -154,7 +279,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
   // ============================================
-  // 6. ANALYZE — AJAX POST to /api/analyze
+  // 7. ANALYZE — AJAX POST to /api/analyze
   // ============================================
   const analyzeBtnEl = document.getElementById('analyze-btn');
   const loadingOverlay = document.getElementById('loading-overlay');
@@ -170,7 +295,6 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function runAnalysis() {
-    // Show loading
     loadingOverlay.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
     animateLoadingSteps();
@@ -187,35 +311,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (!data.success) {
         notify(data.error || 'Analysis failed.', 'error');
-        loadingOverlay.classList.add('hidden');
-        document.body.style.overflow = '';
+        hideLoading();
         return;
       }
 
-      // Store results globally
       window.__analysisResult = data;
-
-      // Wait a beat for loading animation
       await sleep(1500);
-
-      loadingOverlay.classList.add('hidden');
-      document.body.style.overflow = '';
-
+      hideLoading();
       renderResults(data);
 
     } catch (err) {
       notify('Network error. Please try again.', 'error');
-      loadingOverlay.classList.add('hidden');
-      document.body.style.overflow = '';
+      hideLoading();
     }
+  }
+
+  function hideLoading() {
+    loadingOverlay.classList.add('hidden');
+    document.body.style.overflow = '';
   }
 
   function animateLoadingSteps() {
     const steps = ['ls-1', 'ls-2', 'ls-3', 'ls-4'];
     const delays = [800, 1200, 1000, 800];
-    steps.forEach((id, i) => {
+    steps.forEach(id => {
       const el = document.getElementById(id);
-      if (el) { el.classList.remove('active', 'done'); }
+      if (el) el.classList.remove('active', 'done');
     });
     const first = document.getElementById('ls-1');
     if (first) first.classList.add('active');
@@ -238,7 +359,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
   // ============================================
-  // 7. RENDER RESULTS
+  // 8. RENDER RESULTS
   // ============================================
   function renderResults(data) {
     const resultsSection = document.getElementById('results-section');
@@ -246,38 +367,25 @@ document.addEventListener('DOMContentLoaded', () => {
     const downloadSection = document.getElementById('download-section');
     const navResultsLink = document.getElementById('nav-results-link');
 
-    // Show sections
     resultsSection.classList.remove('hidden');
     insightsSection.classList.remove('hidden');
     downloadSection.classList.remove('hidden');
     navResultsLink.classList.remove('hidden');
 
-    // Re-observe for scroll reveal
-    resultsSection.querySelectorAll('[data-reveal]').forEach(el => {
-      el.classList.remove('revealed');
-      revealObserver.observe(el);
-    });
-    insightsSection.querySelectorAll('[data-reveal]').forEach(el => {
-      el.classList.remove('revealed');
-      revealObserver.observe(el);
-    });
-    downloadSection.querySelectorAll('[data-reveal]').forEach(el => {
-      el.classList.remove('revealed');
-      revealObserver.observe(el);
+    // Re-observe for reveal
+    [resultsSection, insightsSection, downloadSection].forEach(sec => {
+      sec.querySelectorAll('[data-reveal]').forEach(el => {
+        el.classList.remove('revealed');
+        revealObserver.observe(el);
+      });
     });
 
-    // Determine score source: JD analysis or default scoring
     const jdAnalysis = data.jd_analysis;
     const atsScore = jdAnalysis ? jdAnalysis.ats_score : data.score.overall_score;
     const breakdown = jdAnalysis ? jdAnalysis.breakdown : data.score.breakdown;
 
-    // Animate ATS score
     animateATSScore(atsScore, data.score.grade);
-
-    // Render breakdown cards
     renderBreakdown(breakdown, jdAnalysis);
-
-    // Render skills
     renderSkillsTags('matched-skills-tags', jdAnalysis ? jdAnalysis.matched_skills : []);
     renderSkillsTags('missing-skills-tags', jdAnalysis ? jdAnalysis.missing_skills : data.missing_skills);
     renderSkillsTags('all-skills-tags', [
@@ -285,19 +393,15 @@ document.addEventListener('DOMContentLoaded', () => {
       ...data.skills.soft,
       ...data.skills.certifications,
     ]);
-
-    // Render job matches
     renderJobMatches(data.job_matches);
-
-    // Render insights
     renderInsights(jdAnalysis, data);
-
-    // Render tips
     renderTips(jdAnalysis ? jdAnalysis.tips : data.score.tips);
 
-    // Scroll to results
+    // Smooth scroll to results
     setTimeout(() => {
-      resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const offset = navbar.offsetHeight + 16;
+      const top = resultsSection.getBoundingClientRect().top + window.scrollY - offset;
+      smoothScrollTo(top, 700);
     }, 200);
   }
 
@@ -307,23 +411,21 @@ document.addEventListener('DOMContentLoaded', () => {
     const gradeText = document.getElementById('ats-grade-text');
     const circumference = 2 * Math.PI * 70;
 
-    // Set ring
     const offset = circumference - (score / 100) * circumference;
-    setTimeout(() => { ringFill.style.strokeDashoffset = offset; }, 300);
+    setTimeout(() => { ringFill.style.strokeDashoffset = offset; }, 400);
 
-    // Count-up
-    const duration = 1500;
+    // Smooth count-up with easeOutExpo
+    const duration = 1800;
     const start = performance.now();
-    function ease(t) { return 1 - Math.pow(1 - t, 4); }
+    function ease(t) { return t === 1 ? 1 : 1 - Math.pow(2, -10 * t); }
     function tick(now) {
       const progress = Math.min((now - start) / duration, 1);
       numEl.textContent = Math.floor(ease(progress) * score);
       if (progress < 1) requestAnimationFrame(tick);
       else numEl.textContent = score;
     }
-    setTimeout(() => requestAnimationFrame(tick), 500);
+    setTimeout(() => requestAnimationFrame(tick), 600);
 
-    // Grade text
     if (score >= 80) gradeText.textContent = 'Excellent — Your resume is highly optimized.';
     else if (score >= 60) gradeText.textContent = 'Good — Your resume has solid foundations.';
     else if (score >= 40) gradeText.textContent = 'Fair — There is room for improvement.';
@@ -334,41 +436,41 @@ document.addEventListener('DOMContentLoaded', () => {
     const grid = document.getElementById('breakdown-grid');
     grid.innerHTML = '';
 
-    if (jdAnalysis && jdAnalysis.breakdown) {
-      // JD-based breakdown
-      Object.values(jdAnalysis.breakdown).forEach(item => {
-        const card = document.createElement('div');
-        card.className = 'breakdown-card';
-        const pct = item.max > 0 ? (item.score / item.max) * 100 : 0;
-        card.innerHTML = `
-          <div class="bd-label">${item.label}</div>
-          <div class="bd-score">${item.score}</div>
-          <div class="bd-max">/ ${item.max}</div>
-          <div class="breakdown-bar"><div class="breakdown-bar-fill" style="width:0" data-pct="${pct}"></div></div>
-        `;
-        grid.appendChild(card);
-      });
-    } else {
-      // Default breakdown
-      Object.values(breakdown).forEach(item => {
-        const card = document.createElement('div');
-        card.className = 'breakdown-card';
-        card.innerHTML = `
-          <div class="bd-label">${item.label}</div>
-          <div class="bd-score">${item.score}</div>
-          <div class="bd-max">${item.weight}</div>
-          <div class="breakdown-bar"><div class="breakdown-bar-fill" style="width:0" data-pct="${item.score}"></div></div>
-        `;
-        grid.appendChild(card);
-      });
-    }
+    const items = jdAnalysis && jdAnalysis.breakdown
+      ? Object.values(jdAnalysis.breakdown)
+      : Object.values(breakdown);
 
-    // Animate bars
+    items.forEach((item, i) => {
+      const card = document.createElement('div');
+      card.className = 'breakdown-card';
+      const pct = jdAnalysis && jdAnalysis.breakdown
+        ? (item.max > 0 ? (item.score / item.max) * 100 : 0)
+        : item.score;
+      card.style.opacity = '0';
+      card.style.transform = 'translateY(16px)';
+
+      card.innerHTML = `
+        <div class="bd-label">${item.label}</div>
+        <div class="bd-score">${item.score}</div>
+        <div class="bd-max">${jdAnalysis ? '/ ' + item.max : item.weight}</div>
+        <div class="breakdown-bar"><div class="breakdown-bar-fill" style="width:0" data-pct="${pct}"></div></div>
+      `;
+      grid.appendChild(card);
+
+      // Staggered entrance
+      setTimeout(() => {
+        card.style.transition = 'opacity 0.5s cubic-bezier(0.22,1,0.36,1), transform 0.5s cubic-bezier(0.22,1,0.36,1)';
+        card.style.opacity = '1';
+        card.style.transform = 'translateY(0)';
+      }, 300 + i * 80);
+    });
+
+    // Animate bars after cards appear
     setTimeout(() => {
       grid.querySelectorAll('.breakdown-bar-fill').forEach(bar => {
         bar.style.width = bar.dataset.pct + '%';
       });
-    }, 600);
+    }, 600 + items.length * 80);
   }
 
   function renderSkillsTags(containerId, skills) {
@@ -378,11 +480,19 @@ document.addEventListener('DOMContentLoaded', () => {
       container.innerHTML = '<span style="color:var(--text-muted);font-size:0.85rem;">None detected</span>';
       return;
     }
-    skills.forEach(s => {
+    skills.forEach((s, i) => {
       const tag = document.createElement('span');
       tag.className = 'skill-tag';
       tag.textContent = s;
+      tag.style.opacity = '0';
+      tag.style.transform = 'scale(0.8)';
       container.appendChild(tag);
+
+      setTimeout(() => {
+        tag.style.transition = 'opacity 0.3s cubic-bezier(0.22,1,0.36,1), transform 0.3s cubic-bezier(0.22,1,0.36,1)';
+        tag.style.opacity = '1';
+        tag.style.transform = 'scale(1)';
+      }, 100 + i * 30);
     });
   }
 
@@ -393,9 +503,11 @@ document.addEventListener('DOMContentLoaded', () => {
       container.innerHTML = '<p style="color:var(--text-muted);font-size:0.85rem;">No matching jobs found in database.</p>';
       return;
     }
-    matches.forEach(m => {
+    matches.forEach((m, i) => {
       const card = document.createElement('div');
       card.className = 'job-match-card';
+      card.style.opacity = '0';
+      card.style.transform = 'translateX(-12px)';
       card.innerHTML = `
         <div class="job-match-info">
           <h4>${m.title}</h4>
@@ -404,6 +516,12 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="job-match-pct">${m.match_percent}%</div>
       `;
       container.appendChild(card);
+
+      setTimeout(() => {
+        card.style.transition = 'opacity 0.5s cubic-bezier(0.22,1,0.36,1), transform 0.5s cubic-bezier(0.22,1,0.36,1)';
+        card.style.opacity = '1';
+        card.style.transform = 'translateX(0)';
+      }, 200 + i * 100);
     });
   }
 
@@ -417,25 +535,17 @@ document.addEventListener('DOMContentLoaded', () => {
     strengthsList.innerHTML = '';
     weaknessesList.innerHTML = '';
 
-    if (strengths.length === 0) {
-      strengthsList.innerHTML = '<li>Resume contains relevant content</li>';
-    } else {
-      strengths.forEach(s => {
-        const li = document.createElement('li');
-        li.textContent = s;
-        strengthsList.appendChild(li);
-      });
-    }
+    (strengths.length ? strengths : ['Resume contains relevant content']).forEach(s => {
+      const li = document.createElement('li');
+      li.textContent = s;
+      strengthsList.appendChild(li);
+    });
 
-    if (weaknesses.length === 0) {
-      weaknessesList.innerHTML = '<li>No major weaknesses detected</li>';
-    } else {
-      weaknesses.forEach(w => {
-        const li = document.createElement('li');
-        li.textContent = w;
-        weaknessesList.appendChild(li);
-      });
-    }
+    (weaknesses.length ? weaknesses : ['No major weaknesses detected']).forEach(w => {
+      const li = document.createElement('li');
+      li.textContent = w;
+      weaknessesList.appendChild(li);
+    });
   }
 
   function renderTips(tips) {
@@ -454,7 +564,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
   // ============================================
-  // 8. PDF REPORT GENERATION (jsPDF)
+  // 9. PDF REPORT GENERATION (jsPDF)
   // ============================================
   const downloadPdfBtn = document.getElementById('download-pdf-btn');
   if (downloadPdfBtn) {
@@ -472,7 +582,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let y = 20;
 
-    // Header
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(22);
     doc.text('NEXT ROLE', 20, y);
@@ -486,7 +595,6 @@ document.addEventListener('DOMContentLoaded', () => {
     doc.line(20, y, 190, y);
     y += 10;
 
-    // ATS Score
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(16);
     doc.setTextColor(0);
@@ -498,7 +606,6 @@ document.addEventListener('DOMContentLoaded', () => {
     doc.text('Grade: ' + data.score.grade + '  |  Resume: ' + data.filename, 20, y);
     y += 10;
 
-    // Score Breakdown
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(13);
     doc.text('Score Breakdown', 20, y);
@@ -519,7 +626,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     y += 6;
 
-    // Matched Skills
     if (jdAnalysis && jdAnalysis.matched_skills && jdAnalysis.matched_skills.length) {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(13);
@@ -531,7 +637,6 @@ document.addEventListener('DOMContentLoaded', () => {
       y += 10;
     }
 
-    // Missing Skills
     const missing = jdAnalysis ? jdAnalysis.missing_skills : data.missing_skills;
     if (missing && missing.length) {
       doc.setFont('helvetica', 'bold');
@@ -544,10 +649,8 @@ document.addEventListener('DOMContentLoaded', () => {
       y += 10;
     }
 
-    // Check page break
     if (y > 240) { doc.addPage(); y = 20; }
 
-    // Strengths
     const strengths = jdAnalysis ? jdAnalysis.strengths : [];
     if (strengths.length) {
       doc.setFont('helvetica', 'bold');
@@ -564,7 +667,6 @@ document.addEventListener('DOMContentLoaded', () => {
       y += 4;
     }
 
-    // Weaknesses
     const weaknesses = jdAnalysis ? jdAnalysis.weaknesses : [];
     if (weaknesses.length) {
       doc.setFont('helvetica', 'bold');
@@ -581,7 +683,6 @@ document.addEventListener('DOMContentLoaded', () => {
       y += 4;
     }
 
-    // Tips
     const tips = jdAnalysis ? jdAnalysis.tips : data.score.tips;
     if (tips && tips.length) {
       if (y > 240) { doc.addPage(); y = 20; }
@@ -598,7 +699,6 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
-    // Footer
     const pageCount = doc.getNumberOfPages();
     for (let i = 1; i <= pageCount; i++) {
       doc.setPage(i);
@@ -614,52 +714,40 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
   // ============================================
-  // 9. NEW ANALYSIS / VIEW DEMO
+  // 10. NEW ANALYSIS / VIEW DEMO
   // ============================================
   const newAnalysisBtn = document.getElementById('new-analysis-btn');
   if (newAnalysisBtn) {
     newAnalysisBtn.addEventListener('click', () => {
-      // Hide results
       document.getElementById('results-section').classList.add('hidden');
       document.getElementById('insights-section').classList.add('hidden');
       document.getElementById('download-section').classList.add('hidden');
       document.getElementById('nav-results-link').classList.add('hidden');
 
-      // Reset upload
       selectedFile = null;
       fileInput.value = '';
       fileInfo.classList.add('hidden');
       uploadArea.classList.remove('hidden');
+      uploadArea.style.opacity = '';
+      uploadArea.style.transform = '';
       analyzeBtn.disabled = true;
       if (jdTextarea) { jdTextarea.value = ''; jdCharCount.textContent = '0'; }
 
-      // Scroll to top
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      smoothScrollTo(0, 600);
     });
   }
 
   const viewDemoBtn = document.getElementById('view-demo-btn');
   if (viewDemoBtn) {
     viewDemoBtn.addEventListener('click', () => {
-      document.getElementById('upload-section').scrollIntoView({ behavior: 'smooth' });
-    });
-  }
-
-
-  // ============================================
-  // 10. SMOOTH SCROLL (nav links)
-  // ============================================
-  document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-    anchor.addEventListener('click', function (e) {
-      e.preventDefault();
-      const target = document.querySelector(this.getAttribute('href'));
+      const target = document.getElementById('upload-section');
       if (target) {
         const offset = navbar.offsetHeight + 16;
         const top = target.getBoundingClientRect().top + window.scrollY - offset;
-        window.scrollTo({ top, behavior: 'smooth' });
+        smoothScrollTo(top, 600);
       }
     });
-  });
+  }
 
 
   // ============================================
@@ -684,19 +772,22 @@ document.addEventListener('DOMContentLoaded', () => {
       fontWeight: '500',
       zIndex: '300',
       opacity: '0',
-      transition: 'all 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
+      transition: 'all 0.4s cubic-bezier(0.22, 1, 0.36, 1)',
       backdropFilter: 'blur(16px)',
       WebkitBackdropFilter: 'blur(16px)',
       border: '1px solid #333',
       background: '#111',
       color: '#fff',
       fontFamily: 'var(--font)',
+      willChange: 'transform, opacity',
     });
 
     document.body.appendChild(el);
     requestAnimationFrame(() => {
-      el.style.opacity = '1';
-      el.style.transform = 'translateX(-50%) translateY(0)';
+      requestAnimationFrame(() => {
+        el.style.opacity = '1';
+        el.style.transform = 'translateX(-50%) translateY(0)';
+      });
     });
 
     setTimeout(() => {
@@ -706,7 +797,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 3500);
   }
 
-  // Make notify global
   window.notify = notify;
 
 
