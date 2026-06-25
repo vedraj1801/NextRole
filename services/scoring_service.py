@@ -6,15 +6,15 @@ Business logic for score display and formatting.
 
 
 def get_score_color(score):
-    """Return a color class based on score range."""
+    """Return a color class based on score range. Must match CSS selectors."""
     if score >= 80:
-        return "excellent"
+        return "score-excellent"
     elif score >= 60:
-        return "good"
+        return "score-good"
     elif score >= 40:
-        return "average"
+        return "score-fair"
     else:
-        return "needs-work"
+        return "score-poor"
 
 
 def get_score_message(score):

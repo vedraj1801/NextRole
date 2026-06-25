@@ -10,7 +10,7 @@ import uuid
 from werkzeug.utils import secure_filename
 
 # Allowed file types and max size (10 MB)
-ALLOWED_EXTENSIONS = {'pdf'}
+ALLOWED_EXTENSIONS = {'pdf', 'txt'}
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB in bytes
 
 
@@ -67,5 +67,6 @@ def cleanup_file(filepath):
     try:
         if os.path.exists(filepath):
             os.remove(filepath)
-    except OSError:
-        pass  # Silently ignore cleanup failures
+    except OSError as e:
+        import sys
+        print(f"Warning: Could not clean up file {filepath}: {e}", file=sys.stderr)

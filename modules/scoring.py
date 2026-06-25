@@ -75,6 +75,8 @@ def calculate_score(skills_dict, raw_text, cleaned_text):
         "overall_score": overall,
         "grade": _get_grade(overall),
         "breakdown": breakdown,
+        "color_class": _get_color_class(overall),
+        "message": _get_score_message(overall),
         "tips": _generate_tips(skills_dict, overall, {
             "skill_match": skill_match_score,
             "skill_diversity": skill_diversity_score,
@@ -273,6 +275,36 @@ def _get_grade(score):
         return "C"
     else:
         return "D"
+
+
+def _get_color_class(score):
+    """Return CSS color class for score display. Must match CSS selectors."""
+    if score >= 80:
+        return "score-excellent"
+    elif score >= 60:
+        return "score-good"
+    elif score >= 40:
+        return "score-fair"
+    else:
+        return "score-poor"
+
+
+def _get_score_message(score):
+    """Return encouraging message based on score range."""
+    if score >= 90:
+        return "Outstanding! Your resume is highly optimized."
+    elif score >= 80:
+        return "Excellent! Your resume is well-crafted."
+    elif score >= 70:
+        return "Great job! A few tweaks could make it even better."
+    elif score >= 60:
+        return "Good foundation. Some improvements recommended."
+    elif score >= 50:
+        return "Decent resume, but room for improvement."
+    elif score >= 40:
+        return "Needs work. Check the tips below to improve."
+    else:
+        return "Significant improvements needed. Start with the tips below."
 
 
 def _generate_tips(skills_dict, overall_score, breakdown):
