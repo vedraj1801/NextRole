@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NextRole — Analysis History</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+
+  <div class="dream-bg" aria-hidden="true">
+    <div class="dream-orb orb-1"></div>
+    <div class="dream-orb orb-2"></div>
+    <div class="dream-orb orb-3"></div>
+    <canvas id="starfield" class="starfield-canvas"></canvas>
+    <div class="noise-overlay"></div>
+  </div>
+
+  <nav id="navbar" class="navbar scrolled">
+    <div class="nav-container">
+      <a href="/" class="nav-logo">
+        <span class="logo-icon">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+            <circle cx="14" cy="14" r="12" stroke="url(#logoGrad)" stroke-width="2.5" />
+            <path d="M10 18L14 8L18 18" stroke="url(#logoGrad)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="14" cy="14" r="3" fill="url(#logoGrad)" />
+            <defs>
+              <linearGradient id="logoGrad" x1="0" y1="0" x2="28" y2="28">
+                <stop stop-color="#a78bfa" />
+                <stop offset="1" stop-color="#60a5fa" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </span>
+        <span class="logo-text">Next<span class="logo-accent">Role</span></span>
+      </a>
+      <div class="nav-result-actions">
+        <a href="{{ url_for('index') }}" class="btn btn-ghost btn-sm">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          New Analysis
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <section class="results-section">
+    <div class="container">
+
+      <div class="section-header animate-on-scroll">
+        <span class="section-tag">Past Analyses</span>
+        <h2 class="section-title">Your <span class="gradient-text-animated">History</span></h2>
+        <p class="section-subtitle">All resumes you have analyzed, stored locally in SQLite.</p>
+      </div>
+
+      {% if history %}
+      <div class="history-grid">
+        {% for entry in history %}
+        <div class="history-card glass-card animate-on-scroll">
+          <div class="history-card-top">
+            <div class="history-score-ring">
+              <svg viewBox="0 0 72 72" class="score-ring-svg">
+                <circle cx="36" cy="36" r="30" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="5" />
+                <circle cx="36" cy="36" r="30" fill="none" stroke="{% if entry.score >= 80 %}#34d399{% elif entry.score >= 50 %}#fbbf24{% else %}#f87171{% endif %}" stroke-width="5" stroke-dasharray="{{ (entry.score / 100) * 188.5 }} 188.5" stroke-dashoffset="0" stroke-linecap="round" transform="rotate(-90 36 36)" />
+                <text x="36" y="38" text-anchor="middle" fill="white" font-size="14" font-weight="700" dominant-baseline="middle">{{ entry.score }}</text>
+              </svg>
+            </div>
+            <div class="history-card-info">
+              <h3 class="history-filename">{{ entry.filename }}</h3>
+              {% if entry.candidate_name %}
+              <p class="history-candidate">{{ entry.candidate_name }}</p>
+              {% endif %}
+              <p class="history-date">{{ entry.created_at[:10] }}</p>
+            </div>
+          </div>
+
+          {% if entry.recommended_roles %}
+          <div class="history-roles">
+            {% for role in entry.recommended_roles[:2] %}
+            <span class="history-role-tag">{{ role.title }} — {{ role.match_percent }}%</span>
+            {% endfor %}
+          </div>
+          {% endif %}
+
+          {% if entry.skills.technical %}
+          <div class="history-skills">
+            {% for skill in entry.skills.technical[:4] %}
+            <span class="skill-tag">{{ skill }}</span>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-state animate-on-scroll">
+        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.5">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="16" y1="13" x2="8" y2="13"/>
+          <line x1="16" y1="17" x2="8" y2="17"/>
+          <polyline points="10 9 9 9 8 9"/>
+        </svg>
+        <h3>No analyses yet</h3>
+        <p>Upload your first resume to get started.</p>
+        <a href="{{ url_for('index') }}" class="btn btn-primary">Analyze Resume</a>
+      </div>
+      {% endif %}
+
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-bottom">
+        <p>&copy; 2026 NextRole. AI Resume Analyzer & Job Recommendation System.</p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

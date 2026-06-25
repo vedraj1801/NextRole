@@ -1366,6 +1366,127 @@ img { max-width: 100%; display: block; }
 
 
 /* ============================================
+   HISTORY PAGE
+   ============================================ */
+.history-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 24px;
+  margin-top: 40px;
+}
+
+.history-card {
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.history-card-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.history-score-ring {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+}
+
+.score-ring-svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0 8px rgba(167, 139, 250, 0.3));
+}
+
+.history-card-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.history-filename {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 0;
+}
+
+.history-candidate {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin: 2px 0 0;
+}
+
+.history-date {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin: 2px 0 0;
+}
+
+.history-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.history-role-tag {
+  font-size: 0.78rem;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: rgba(167, 139, 250, 0.1);
+  border: 1px solid rgba(167, 139, 250, 0.2);
+  color: var(--lavender);
+  font-weight: 500;
+}
+
+.history-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.history-skills .skill-tag {
+  font-size: 0.72rem;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: rgba(96, 165, 250, 0.1);
+  border: 1px solid rgba(96, 165, 250, 0.15);
+  color: var(--sky);
+}
+
+.empty-state {
+  text-align: center;
+  padding: 80px 24px;
+}
+
+.empty-state svg {
+  margin-bottom: 20px;
+  opacity: 0.5;
+}
+
+.empty-state h3 {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+}
+
+.empty-state p {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  margin-bottom: 24px;
+}
+
+.empty-state .btn {
+  display: inline-flex;
+}
+
+/* ============================================
    RESPONSIVE
    ============================================ */
 @media (max-width: 1024px) {
@@ -1374,6 +1495,7 @@ img { max-width: 100%; display: block; }
   .score-card { grid-column: 1; grid-row: auto; }
   .skills-card, .jobs-card { grid-column: 1; }
   .footer-content { grid-template-columns: 1fr 1fr; gap: 40px; }
+  .history-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
 }
 
 @media (max-width: 768px) {
@@ -1391,6 +1513,7 @@ img { max-width: 100%; display: block; }
   .dash-card { padding: 24px; }
   .hero-tech-stack { gap: 6px; }
   .tech-badge { font-size: 0.68rem; padding: 4px 12px; }
+  .history-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 420px) {

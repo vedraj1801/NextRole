@@ -1,20 +1,22 @@
 """
 modules/resume_parser.py
 ------------------------
-Extracts raw text from PDF resumes using PyPDF2.
-This is the first step in the analysis pipeline.
+Extracts raw text and metadata from PDF resumes using PyPDF2.
+Returns a structured dict with text, page count, author, etc.
 """
 
+import re
 import PyPDF2
 
 
 def parse_resume(filepath):
     """
-    Extract text from a PDF file using PyPDF2.
-    Reads page by page and concatenates all text.
-    Returns the extracted text as a single string.
+    Extract text and metadata from a PDF file using PyPDF2.
+
+    Returns:
+        (dict, None) on success — keys: text, page_count, author, title, char_count
+        (None, error_string) on failure
     """
-    text = ""
     try:
         with open(filepath, 'rb') as pdf_file:
             reader = PyPDF2.PdfReader(pdf_file)
@@ -23,8 +25,22 @@ def parse_resume(filepath):
             if reader.is_encrypted:
                 return None, "PDF is encrypted. Please upload an unencrypted file."
 
+            page_count = len(reader.pages)
+
+            if page_count == 0:
+                return None, "PDF has no pages."
+
+            # Extract metadata
+            meta = reader.metadata
+            author = ""
+            title = ""
+            if meta:
+                author = str(meta.author or "").strip()
+                title = str(meta.title or "").strip()
+
             # Extract text from each page
-            for page_num in range(len(reader.pages)):
+            text = ""
+            for page_num in range(page_count):
                 page = reader.pages[page_num]
                 page_text = page.extract_text()
                 if page_text:
@@ -33,7 +49,16 @@ def parse_resume(filepath):
         if not text.strip():
             return None, "Could not extract text. The PDF may be image-based or empty."
 
-        return text.strip(), None
+        clean_text = text.strip()
+        char_count = len(clean_text)
+
+        return {
+            "text": clean_text,
+            "page_count": page_count,
+            "author": author,
+            "title": title,
+            "char_count": char_count,
+        }, None
 
     except PyPDF2.errors.PdfReadError:
         return None, "Invalid or corrupted PDF file."

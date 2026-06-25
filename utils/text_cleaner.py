@@ -2,20 +2,18 @@
 utils/text_cleaner.py
 ---------------------
 Cleans and normalizes extracted resume text for NLP processing.
-Steps: lowercase, remove noise, normalize whitespace.
+Also extracts structured data: contact info, education, experience.
 """
 
 import re
-import string
 
 
 def clean_text(text):
     """
     Full cleaning pipeline for resume text.
     1. Convert to lowercase
-    2. Remove special characters and noise
+    2. Remove noise (URLs, emails, phone numbers)
     3. Normalize whitespace
-    4. Strip leading/trailing spaces
     """
     if not text:
         return ""
@@ -28,38 +26,25 @@ def clean_text(text):
 
 def remove_noise(text):
     """
-    Remove unwanted characters while preserving useful content.
-    Keeps: letters, numbers, dots, hyphens, slashes, hashes, plus signs.
-    These are common in tech skills (e.g., C++, C#, Node.js, HTML/CSS).
+    Remove unwanted content while preserving useful characters.
+    Keeps: letters, numbers, dots, hyphens, slashes, hash, plus, ampersand.
     """
-    # Remove URLs
     text = re.sub(r'https?://\S+|www\.\S+', ' ', text)
-
-    # Remove email addresses
     text = re.sub(r'\S+@\S+\.\S+', ' ', text)
-
-    # Remove phone numbers
     text = re.sub(r'[\+]?[\d\-\(\)\s]{7,15}', ' ', text)
-
-    # Keep alphanumeric, dots, hyphens, slashes, hash, plus, ampersand
     text = re.sub(r'[^a-z0-9\.\-\+/&#]', ' ', text)
-
-    # Remove isolated single characters (except meaningful ones like c, r, r)
-    text = re.sub(r'\b[^aijk]\b', ' ', text) if False else text
-
     return text
 
 
 def normalize_whitespace(text):
     """Collapse multiple spaces/tabs/newlines into single spaces."""
-    text = re.sub(r'\s+', ' ', text)
-    return text
+    return re.sub(r'\s+', ' ', text)
 
 
 def extract_sections(text):
     """
-    Attempt to split resume into sections based on common headers.
-    Returns a dictionary of section_name -> section_text.
+    Split resume into sections based on common headers.
+    Returns dict of section_name -> section_text.
     """
     section_patterns = {
         'skills': r'(?:skills?|technical skills?|technologies?|competencies?|proficiencies?)',
@@ -67,6 +52,7 @@ def extract_sections(text):
         'education': r'(?:education|academic|qualification|degree)',
         'projects': r'(?:projects?|personal projects?|key projects?)',
         'certifications': r'(?:certifications?|certificates?|licenses?|credentials?)',
+        'summary': r'(?:summary|objective|profile|about me)',
     }
 
     lines = text.split('\n')
@@ -78,7 +64,7 @@ def extract_sections(text):
         line_lower = line.lower().strip()
         matched = False
         for section_name, pattern in section_patterns.items():
-            if re.search(pattern, line_lower):
+            if re.search(pattern, line_lower) and len(line.strip()) < 60:
                 current_section = section_name
                 sections[current_section] = []
                 matched = True
@@ -86,11 +72,45 @@ def extract_sections(text):
         if not matched:
             sections[current_section].append(line)
 
-    # Convert lists to strings
     for key in sections:
-        sections[key] = ' '.join(sections[key])
+        sections[key] = ' '.join(sections[key]).strip()
 
     return sections
+
+
+def extract_contact_info(raw_text):
+    """
+    Extract contact information from raw resume text.
+    Returns dict with email, phone, linkedin, github.
+    """
+    if not raw_text:
+        return {}
+
+    info = {}
+
+    # Email
+    email_match = re.search(r'[\w.+-]+@[\w-]+\.[\w.-]+', raw_text)
+    if email_match:
+        info['email'] = email_match.group(0)
+
+    # Phone
+    phone_match = re.search(r'[\+]?[\d\-\(\)\s]{7,15}', raw_text)
+    if phone_match:
+        phone = phone_match.group(0).strip()
+        if len(re.sub(r'\D', '', phone)) >= 7:
+            info['phone'] = phone
+
+    # LinkedIn
+    linkedin_match = re.search(r'linkedin\.com/in/[\w-]+', raw_text, re.IGNORECASE)
+    if linkedin_match:
+        info['linkedin'] = linkedin_match.group(0)
+
+    # GitHub
+    github_match = re.search(r'github\.com/[\w-]+', raw_text, re.IGNORECASE)
+    if github_match:
+        info['github'] = github_match.group(0)
+
+    return info
 
 
 def get_word_count(text):
@@ -104,5 +124,4 @@ def get_unique_words(text):
     """Return set of unique meaningful words (length > 2)."""
     if not text:
         return set()
-    words = text.split()
-    return {w for w in words if len(w) > 2}
+    return {w for w in text.split() if len(w) > 2}
