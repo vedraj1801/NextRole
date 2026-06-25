@@ -87,6 +87,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let stars = [];
     const STAR_COUNT = 80;
     let starRaf = null;
+    let starLastTime = 0;
 
     function resizeStarfield() {
       starfieldCanvas.width = window.innerWidth;
@@ -108,6 +109,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function drawStars(time) {
+      if (starLastTime === 0) starLastTime = time;
+      const delta = time - starLastTime;
+      starLastTime = time;
       sCtx.clearRect(0, 0, starfieldCanvas.width, starfieldCanvas.height);
       for (let i = 0; i < stars.length; i++) {
         const s = stars[i];
@@ -122,7 +126,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     resizeStarfield();
     initStars();
-    drawStars(0);
+    starRaf = requestAnimationFrame(drawStars);
 
     let sfResizeTimer;
     window.addEventListener('resize', () => {
@@ -135,7 +139,8 @@ document.addEventListener('DOMContentLoaded', () => {
         cancelAnimationFrame(starRaf);
         starRaf = null;
       } else if (!starRaf) {
-        drawStars(0);
+        starLastTime = 0;
+        starRaf = requestAnimationFrame(drawStars);
       }
     });
   }
@@ -331,9 +336,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function selectFile(file) {
-    const allowed = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain'];
-    if (!allowed.includes(file.type) && !file.name.match(/\.(pdf|docx|txt)$/i)) {
-      notify('Please upload a PDF, DOCX, or TXT file.', 'error');
+    const allowed = ['application/pdf', 'text/plain'];
+    if (!allowed.includes(file.type) && !file.name.match(/\.(pdf|txt)$/i)) {
+      notify('Please upload a PDF or TXT file.', 'error');
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
@@ -435,7 +440,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
     try {
       const resp = await fetch('/api/analyze', { method: 'POST', body: fd });
-      const data = await resp.json();
+
+      let data;
+      const contentType = resp.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        data = await resp.json();
+      } else {
+        const text = await resp.text();
+        notify(text || 'Server returned an unexpected response.', 'error');
+        hideLoading();
+        return;
+      }
 
       if (!data.success) {
         notify(data.error || 'Analysis failed.', 'error');
@@ -472,14 +487,15 @@ document.addEventListener('DOMContentLoaded', () => {
     let cur = 0;
     function next() {
       if (cur < steps.length - 1) {
-        document.getElementById(steps[cur]).classList.remove('active');
-        document.getElementById(steps[cur]).classList.add('done');
+        const curEl = document.getElementById(steps[cur]);
+        const nextEl = document.getElementById(steps[cur + 1]);
+        if (curEl) { curEl.classList.remove('active'); curEl.classList.add('done'); }
         cur++;
-        document.getElementById(steps[cur]).classList.add('active');
+        if (nextEl) nextEl.classList.add('active');
         setTimeout(next, delays[cur]);
       } else {
-        document.getElementById(steps[cur]).classList.remove('active');
-        document.getElementById(steps[cur]).classList.add('done');
+        const lastEl = document.getElementById(steps[cur]);
+        if (lastEl) { lastEl.classList.remove('active'); lastEl.classList.add('done'); }
       }
     }
     setTimeout(next, delays[0]);
@@ -636,10 +652,13 @@ document.addEventListener('DOMContentLoaded', () => {
       card.className = 'job-match-card';
       card.style.opacity = '0';
       card.style.transform = 'translateX(-12px)';
+      const title = escapeHtml(m.title);
+      const company = escapeHtml(m.company);
+      const location = escapeHtml(m.location);
       card.innerHTML = `
         <div class="job-match-info">
-          <h4>${m.title}</h4>
-          <p>${m.company} &mdash; ${m.location}</p>
+          <h4>${title}</h4>
+          <p>${company} &mdash; ${location}</p>
         </div>
         <div class="job-match-pct">${m.match_percent}%</div>
       `;
@@ -932,5 +951,12 @@ document.addEventListener('DOMContentLoaded', () => {
   // UTILS
   // ============================================
   function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
 
 });

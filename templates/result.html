@@ -40,10 +40,12 @@
         <span class="logo-text">Next<span class="logo-accent">Role</span></span>
       </a>
       <div class="nav-result-actions">
-        <a href="{{ url_for('reset') }}" class="btn btn-ghost btn-sm">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
-          Analyze Another
-        </a>
+        <form method="POST" action="{{ url_for('reset') }}" style="display:inline">
+          <button type="submit" class="btn btn-ghost btn-sm">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+            Analyze Another
+          </button>
+        </form>
       </div>
     </div>
   </nav>
@@ -209,10 +211,12 @@
 
       <!-- Reset Button -->
       <div class="results-footer animate-on-scroll">
-        <a href="{{ url_for('reset') }}" class="btn btn-ghost">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
-          Analyze Another Resume
-        </a>
+        <form method="POST" action="{{ url_for('reset') }}" style="display:inline">
+          <button type="submit" class="btn btn-ghost">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+            Analyze Another Resume
+          </button>
+        </form>
       </div>
     </div>
   </section>
