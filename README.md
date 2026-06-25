@@ -57,10 +57,7 @@ NextRole/
 │   └── scoring.py            # Resume scoring engine
 │
 ├── services/
-│   ├── resume_service.py     # Main analysis pipeline orchestrator
-│   ├── skill_service.py      # Skill categorization helpers
-│   ├── job_service.py        # Job display formatting
-│   └── scoring_service.py    # Score display formatting
+│   └── resume_service.py     # Main analysis pipeline orchestrator
 │
 ├── utils/
 │   ├── file_handler.py       # File upload, validation, storage
@@ -116,7 +113,7 @@ python app.py
 
 ## Usage
 
-1. **Upload Resume** — Drag & drop or click to upload a PDF, DOCX, or TXT file
+1. **Upload Resume** — Drag & drop or click to upload a PDF or TXT file
 2. **Paste Job Description** — (Optional) Paste the target job description for tailored ATS scoring
 3. **Click Analyze** — The NLP pipeline runs: text extraction → skill parsing → job matching → scoring
 4. **View Results** — ATS score, breakdown, matched/missing skills, job recommendations, strengths & weaknesses

@@ -13,18 +13,15 @@ Run: python app.py
 """
 
 import os
-import sys
 import json
 import sqlite3
 from datetime import datetime
-from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify
-
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from flask import Flask, render_template, request, redirect, url_for, session, jsonify
 
 from services.resume_service import analyze_resume
 
 app = Flask(__name__)
-app.secret_key = os.environ.get('SECRET_KEY', os.urandom(24))
+app.secret_key = os.environ.get('SECRET_KEY', 'nextrole-dev-key-change-in-production')
 
 UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'uploads')
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
@@ -36,8 +33,15 @@ app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 app.config['MAX_CONTENT_LENGTH'] = 10 * 1024 * 1024
 
 
-def init_db():
+def get_db():
+    """Get a database connection with row factory enabled."""
     conn = sqlite3.connect(DATABASE)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db():
+    conn = get_db()
     c = conn.cursor()
     c.execute('''CREATE TABLE IF NOT EXISTS resumes (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -59,7 +63,7 @@ def init_db():
 
 
 def save_to_db(filename, score, skills_str, jobs_str, candidate_name="", email=""):
-    conn = sqlite3.connect(DATABASE)
+    conn = get_db()
     c = conn.cursor()
     c.execute('INSERT INTO resumes (filename, score, candidate_name, email, created_at) VALUES (?, ?, ?, ?, ?)',
               (filename, score, candidate_name, email, datetime.now().isoformat()))
@@ -72,8 +76,7 @@ def save_to_db(filename, score, skills_str, jobs_str, candidate_name="", email="
 
 
 def get_history(limit=20):
-    conn = sqlite3.connect(DATABASE)
-    conn.row_factory = sqlite3.Row
+    conn = get_db()
     c = conn.cursor()
     c.execute('''SELECT r.id, r.filename, r.score, r.candidate_name, r.email, r.created_at,
                         res.skills, res.recommended_roles
@@ -183,7 +186,7 @@ if __name__ == '__main__':
     print("  NextRole — AI Resume Analyzer")
     print("  Running at: http://127.0.0.1:5000")
     print("=" * 50 + "\n")
-    debug = os.environ.get('FLASK_DEBUG', 'true').lower() == 'true'
+    debug = os.environ.get('FLASK_DEBUG', 'false').lower() == 'true'
     host = os.environ.get('FLASK_HOST', '127.0.0.1')
     port = int(os.environ.get('FLASK_PORT', 5000))
     app.run(debug=debug, host=host, port=port)

@@ -5,6 +5,8 @@
 
 document.addEventListener('DOMContentLoaded', () => {
 
+  const isSPA = !!document.getElementById('upload-area');
+
   // ============================================
   // 1. PARTICLE CANVAS (monochrome, offscreen buffer)
   // ============================================
@@ -318,587 +320,579 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
   // ============================================
-  // 5. FILE UPLOAD (drag & drop + click)
+  // 5. FILE UPLOAD (drag & drop + click) — SPA only
   // ============================================
-  const uploadArea = document.getElementById('upload-area');
-  const fileInput = document.getElementById('file-input');
-  const fileInfo = document.getElementById('file-info');
-  const fileName = document.getElementById('file-name');
-  const fileSize = document.getElementById('file-size');
-  const removeFile = document.getElementById('remove-file');
-  const analyzeBtn = document.getElementById('analyze-btn');
-  let selectedFile = null;
+  if (isSPA) {
+    const uploadArea = document.getElementById('upload-area');
+    const fileInput = document.getElementById('file-input');
+    const fileInfo = document.getElementById('file-info');
+    const fileName = document.getElementById('file-name');
+    const fileSize = document.getElementById('file-size');
+    const removeFile = document.getElementById('remove-file');
+    const analyzeBtn = document.getElementById('analyze-btn');
+    let selectedFile = null;
 
-  function formatSize(bytes) {
-    if (bytes < 1024) return bytes + ' B';
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
-  }
-
-  function selectFile(file) {
-    const allowed = ['application/pdf', 'text/plain'];
-    if (!allowed.includes(file.type) && !file.name.match(/\.(pdf|txt)$/i)) {
-      notify('Please upload a PDF or TXT file.', 'error');
-      return;
+    function formatSize(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
     }
-    if (file.size > 10 * 1024 * 1024) {
-      notify('File size must be under 10MB.', 'error');
-      return;
-    }
-    selectedFile = file;
-    fileName.textContent = file.name;
-    fileSize.textContent = formatSize(file.size);
-    uploadArea.classList.add('hidden');
-    fileInfo.classList.remove('hidden');
-    analyzeBtn.disabled = false;
 
-    // Smooth transition
-    fileInfo.style.opacity = '0';
-    fileInfo.style.transform = 'translateY(8px)';
-    requestAnimationFrame(() => {
-      fileInfo.style.transition = 'opacity 0.4s cubic-bezier(0.22,1,0.36,1), transform 0.4s cubic-bezier(0.22,1,0.36,1)';
-      fileInfo.style.opacity = '1';
-      fileInfo.style.transform = 'translateY(0)';
-    });
-  }
+    function selectFile(file) {
+      const allowed = ['application/pdf', 'text/plain'];
+      if (!allowed.includes(file.type) && !file.name.match(/\.(pdf|txt)$/i)) {
+        notify('Please upload a PDF or TXT file.', 'error');
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        notify('File size must be under 10MB.', 'error');
+        return;
+      }
+      selectedFile = file;
+      fileName.textContent = file.name;
+      fileSize.textContent = formatSize(file.size);
+      uploadArea.classList.add('hidden');
+      fileInfo.classList.remove('hidden');
+      analyzeBtn.disabled = false;
 
-  if (uploadArea && fileInput) {
-    uploadArea.addEventListener('click', () => fileInput.click());
-    uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('drag-over'); });
-    uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('drag-over'));
-    uploadArea.addEventListener('drop', e => {
-      e.preventDefault();
-      uploadArea.classList.remove('drag-over');
-      if (e.dataTransfer.files.length) selectFile(e.dataTransfer.files[0]);
-    });
-    fileInput.addEventListener('change', e => { if (e.target.files.length) selectFile(e.target.files[0]); });
-  }
-
-  if (removeFile) {
-    removeFile.addEventListener('click', () => {
-      selectedFile = null;
-      fileInput.value = '';
       fileInfo.style.opacity = '0';
       fileInfo.style.transform = 'translateY(8px)';
-      setTimeout(() => {
-        fileInfo.classList.add('hidden');
-        uploadArea.classList.remove('hidden');
-        uploadArea.style.opacity = '0';
-        uploadArea.style.transform = 'translateY(8px)';
-        requestAnimationFrame(() => {
-          uploadArea.style.transition = 'opacity 0.4s cubic-bezier(0.22,1,0.36,1), transform 0.4s cubic-bezier(0.22,1,0.36,1)';
-          uploadArea.style.opacity = '1';
-          uploadArea.style.transform = 'translateY(0)';
-        });
-        analyzeBtn.disabled = true;
-      }, 300);
-    });
-  }
+      requestAnimationFrame(() => {
+        fileInfo.style.transition = 'opacity 0.4s cubic-bezier(0.22,1,0.36,1), transform 0.4s cubic-bezier(0.22,1,0.36,1)';
+        fileInfo.style.opacity = '1';
+        fileInfo.style.transform = 'translateY(0)';
+      });
+    }
 
+    if (uploadArea && fileInput) {
+      uploadArea.addEventListener('click', () => fileInput.click());
+      uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('drag-over'); });
+      uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('drag-over'));
+      uploadArea.addEventListener('drop', e => {
+        e.preventDefault();
+        uploadArea.classList.remove('drag-over');
+        if (e.dataTransfer.files.length) selectFile(e.dataTransfer.files[0]);
+      });
+      fileInput.addEventListener('change', e => { if (e.target.files.length) selectFile(e.target.files[0]); });
+    }
+
+    if (removeFile) {
+      removeFile.addEventListener('click', () => {
+        selectedFile = null;
+        fileInput.value = '';
+        fileInfo.style.opacity = '0';
+        fileInfo.style.transform = 'translateY(8px)';
+        setTimeout(() => {
+          fileInfo.classList.add('hidden');
+          uploadArea.classList.remove('hidden');
+          uploadArea.style.opacity = '0';
+          uploadArea.style.transform = 'translateY(8px)';
+          requestAnimationFrame(() => {
+            uploadArea.style.transition = 'opacity 0.4s cubic-bezier(0.22,1,0.36,1), transform 0.4s cubic-bezier(0.22,1,0.36,1)';
+            uploadArea.style.opacity = '1';
+            uploadArea.style.transform = 'translateY(0)';
+          });
+          analyzeBtn.disabled = true;
+        }, 300);
+      });
+    }
 
   // ============================================
   // 6. JD TEXTAREA — character counter + auto-expand
   // ============================================
-  const jdTextarea = document.getElementById('jd-textarea');
-  const jdCharCount = document.getElementById('jd-char-count');
+    const jdTextarea = document.getElementById('jd-textarea');
+    const jdCharCount = document.getElementById('jd-char-count');
 
-  if (jdTextarea) {
-    jdTextarea.addEventListener('input', () => {
-      jdCharCount.textContent = jdTextarea.value.length;
-      jdTextarea.style.height = 'auto';
-      jdTextarea.style.height = Math.min(jdTextarea.scrollHeight, 400) + 'px';
-    });
-  }
-
+    if (jdTextarea) {
+      jdTextarea.addEventListener('input', () => {
+        jdCharCount.textContent = jdTextarea.value.length;
+        jdTextarea.style.height = 'auto';
+        jdTextarea.style.height = Math.min(jdTextarea.scrollHeight, 400) + 'px';
+      });
+    }
 
   // ============================================
   // 7. ANALYZE — AJAX POST to /api/analyze
   // ============================================
-  const analyzeBtnEl = document.getElementById('analyze-btn');
-  const loadingOverlay = document.getElementById('loading-overlay');
+    const analyzeBtnEl = document.getElementById('analyze-btn');
+    const loadingOverlay = document.getElementById('loading-overlay');
 
-  if (analyzeBtnEl) {
-    analyzeBtnEl.addEventListener('click', () => {
-      if (!selectedFile) {
-        notify('Please select a resume file first.', 'error');
-        return;
-      }
-      runAnalysis();
-    });
-  }
-
-  async function runAnalysis() {
-    loadingOverlay.classList.remove('hidden');
-    document.body.style.overflow = 'hidden';
-    animateLoadingSteps();
-
-    const fd = new FormData();
-    fd.append('resume', selectedFile);
-    if (jdTextarea && jdTextarea.value.trim()) {
-      fd.append('job_description', jdTextarea.value.trim());
+    if (analyzeBtnEl) {
+      analyzeBtnEl.addEventListener('click', () => {
+        if (!selectedFile) {
+          notify('Please select a resume file first.', 'error');
+          return;
+        }
+        runAnalysis();
+      });
     }
 
-    try {
-      const resp = await fetch('/api/analyze', { method: 'POST', body: fd });
+    async function runAnalysis() {
+      loadingOverlay.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      animateLoadingSteps();
 
-      let data;
-      const contentType = resp.headers.get('content-type') || '';
-      if (contentType.includes('application/json')) {
-        data = await resp.json();
-      } else {
-        const text = await resp.text();
-        notify(text || 'Server returned an unexpected response.', 'error');
+      const fd = new FormData();
+      fd.append('resume', selectedFile);
+      if (jdTextarea && jdTextarea.value.trim()) {
+        fd.append('job_description', jdTextarea.value.trim());
+      }
+
+      try {
+        const resp = await fetch('/api/analyze', { method: 'POST', body: fd });
+
+        let data;
+        const contentType = resp.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          data = await resp.json();
+        } else {
+          const text = await resp.text();
+          notify(text || 'Server returned an unexpected response.', 'error');
+          hideLoading();
+          return;
+        }
+
+        if (!data.success) {
+          notify(data.error || 'Analysis failed.', 'error');
+          hideLoading();
+          return;
+        }
+
+        window.__analysisResult = data;
+        await sleep(1500);
         hideLoading();
-        return;
-      }
+        renderResults(data);
 
-      if (!data.success) {
-        notify(data.error || 'Analysis failed.', 'error');
+      } catch (err) {
+        notify('Network error. Please try again.', 'error');
         hideLoading();
-        return;
-      }
-
-      window.__analysisResult = data;
-      await sleep(1500);
-      hideLoading();
-      renderResults(data);
-
-    } catch (err) {
-      notify('Network error. Please try again.', 'error');
-      hideLoading();
-    }
-  }
-
-  function hideLoading() {
-    loadingOverlay.classList.add('hidden');
-    document.body.style.overflow = '';
-  }
-
-  function animateLoadingSteps() {
-    const steps = ['ls-1', 'ls-2', 'ls-3', 'ls-4'];
-    const delays = [800, 1200, 1000, 800];
-    steps.forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.classList.remove('active', 'done');
-    });
-    const first = document.getElementById('ls-1');
-    if (first) first.classList.add('active');
-
-    let cur = 0;
-    function next() {
-      if (cur < steps.length - 1) {
-        const curEl = document.getElementById(steps[cur]);
-        const nextEl = document.getElementById(steps[cur + 1]);
-        if (curEl) { curEl.classList.remove('active'); curEl.classList.add('done'); }
-        cur++;
-        if (nextEl) nextEl.classList.add('active');
-        setTimeout(next, delays[cur]);
-      } else {
-        const lastEl = document.getElementById(steps[cur]);
-        if (lastEl) { lastEl.classList.remove('active'); lastEl.classList.add('done'); }
       }
     }
-    setTimeout(next, delays[0]);
-  }
 
+    function hideLoading() {
+      loadingOverlay.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    function animateLoadingSteps() {
+      const steps = ['ls-1', 'ls-2', 'ls-3', 'ls-4'];
+      const delays = [800, 1200, 1000, 800];
+      steps.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('active', 'done');
+      });
+      const first = document.getElementById('ls-1');
+      if (first) first.classList.add('active');
+
+      let cur = 0;
+      function next() {
+        if (cur < steps.length - 1) {
+          const curEl = document.getElementById(steps[cur]);
+          const nextEl = document.getElementById(steps[cur + 1]);
+          if (curEl) { curEl.classList.remove('active'); curEl.classList.add('done'); }
+          cur++;
+          if (nextEl) nextEl.classList.add('active');
+          setTimeout(next, delays[cur]);
+        } else {
+          const lastEl = document.getElementById(steps[cur]);
+          if (lastEl) { lastEl.classList.remove('active'); lastEl.classList.add('done'); }
+        }
+      }
+      setTimeout(next, delays[0]);
+    }
 
   // ============================================
   // 8. RENDER RESULTS
   // ============================================
-  function renderResults(data) {
-    const resultsSection = document.getElementById('results-section');
-    const insightsSection = document.getElementById('insights-section');
-    const downloadSection = document.getElementById('download-section');
-    const navResultsLink = document.getElementById('nav-results-link');
+    function renderResults(data) {
+      const resultsSection = document.getElementById('results-section');
+      const insightsSection = document.getElementById('insights-section');
+      const downloadSection = document.getElementById('download-section');
+      const navResultsLink = document.getElementById('nav-results-link');
 
-    resultsSection.classList.remove('hidden');
-    insightsSection.classList.remove('hidden');
-    downloadSection.classList.remove('hidden');
-    navResultsLink.classList.remove('hidden');
+      resultsSection.classList.remove('hidden');
+      insightsSection.classList.remove('hidden');
+      downloadSection.classList.remove('hidden');
+      navResultsLink.classList.remove('hidden');
 
-    // Re-observe for reveal
-    [resultsSection, insightsSection, downloadSection].forEach(sec => {
-      sec.querySelectorAll('[data-reveal]').forEach(el => {
-        el.classList.remove('revealed');
-        revealObserver.observe(el);
+      [resultsSection, insightsSection, downloadSection].forEach(sec => {
+        sec.querySelectorAll('[data-reveal]').forEach(el => {
+          el.classList.remove('revealed');
+          revealObserver.observe(el);
+        });
       });
-    });
 
-    const jdAnalysis = data.jd_analysis;
-    const atsScore = jdAnalysis ? jdAnalysis.ats_score : data.score.overall_score;
-    const breakdown = jdAnalysis ? jdAnalysis.breakdown : data.score.breakdown;
+      const jdAnalysis = data.jd_analysis;
+      const atsScore = jdAnalysis ? jdAnalysis.ats_score : data.score.overall_score;
+      const breakdown = jdAnalysis ? jdAnalysis.breakdown : data.score.breakdown;
 
-    animateATSScore(atsScore, data.score.grade);
-    renderBreakdown(breakdown, jdAnalysis);
-    renderSkillsTags('matched-skills-tags', jdAnalysis ? jdAnalysis.matched_skills : []);
-    renderSkillsTags('missing-skills-tags', jdAnalysis ? jdAnalysis.missing_skills : data.missing_skills);
-    renderSkillsTags('all-skills-tags', [
-      ...data.skills.technical,
-      ...data.skills.soft,
-      ...data.skills.certifications,
-    ]);
-    renderJobMatches(data.job_matches);
-    renderInsights(jdAnalysis, data);
-    renderTips(jdAnalysis ? jdAnalysis.tips : data.score.tips);
+      animateATSScore(atsScore, data.score.grade);
+      renderBreakdown(breakdown, jdAnalysis);
+      renderSkillsTags('matched-skills-tags', jdAnalysis ? jdAnalysis.matched_skills : []);
+      renderSkillsTags('missing-skills-tags', jdAnalysis ? jdAnalysis.missing_skills : data.missing_skills);
+      renderSkillsTags('all-skills-tags', [
+        ...data.skills.technical,
+        ...data.skills.soft,
+        ...data.skills.certifications,
+      ]);
+      renderJobMatches(data.job_matches);
+      renderInsights(jdAnalysis, data);
+      renderTips(jdAnalysis ? jdAnalysis.tips : data.score.tips);
 
-    // Smooth scroll to results
-    setTimeout(() => {
-      const offset = navbar.offsetHeight + 16;
-      const top = resultsSection.getBoundingClientRect().top + window.scrollY - offset;
-      smoothScrollTo(top, 700);
-    }, 200);
-  }
-
-  function animateATSScore(score, grade) {
-    const numEl = document.getElementById('ats-score-num');
-    const ringFill = document.getElementById('ats-ring-fill');
-    const gradeText = document.getElementById('ats-grade-text');
-    const circumference = 2 * Math.PI * 70;
-
-    const offset = circumference - (score / 100) * circumference;
-    setTimeout(() => { ringFill.style.strokeDashoffset = offset; }, 400);
-
-    // Smooth count-up with easeOutExpo
-    const duration = 1800;
-    const start = performance.now();
-    function ease(t) { return t === 1 ? 1 : 1 - Math.pow(2, -10 * t); }
-    function tick(now) {
-      const progress = Math.min((now - start) / duration, 1);
-      numEl.textContent = Math.floor(ease(progress) * score);
-      if (progress < 1) requestAnimationFrame(tick);
-      else numEl.textContent = score;
-    }
-    setTimeout(() => requestAnimationFrame(tick), 600);
-
-    if (score >= 80) gradeText.textContent = 'Excellent — Your resume is highly optimized.';
-    else if (score >= 60) gradeText.textContent = 'Good — Your resume has solid foundations.';
-    else if (score >= 40) gradeText.textContent = 'Fair — There is room for improvement.';
-    else gradeText.textContent = 'Needs work — Significant improvements recommended.';
-  }
-
-  function renderBreakdown(breakdown, jdAnalysis) {
-    const grid = document.getElementById('breakdown-grid');
-    grid.innerHTML = '';
-
-    const items = jdAnalysis && jdAnalysis.breakdown
-      ? Object.values(jdAnalysis.breakdown)
-      : Object.values(breakdown);
-
-    items.forEach((item, i) => {
-      const card = document.createElement('div');
-      card.className = 'breakdown-card';
-      const pct = jdAnalysis && jdAnalysis.breakdown
-        ? (item.max > 0 ? (item.score / item.max) * 100 : 0)
-        : item.score;
-      card.style.opacity = '0';
-      card.style.transform = 'translateY(16px)';
-
-      card.innerHTML = `
-        <div class="bd-label">${item.label}</div>
-        <div class="bd-score">${item.score}</div>
-        <div class="bd-max">${jdAnalysis ? '/ ' + item.max : item.weight}</div>
-        <div class="breakdown-bar"><div class="breakdown-bar-fill" style="width:0" data-pct="${pct}"></div></div>
-      `;
-      grid.appendChild(card);
-
-      // Staggered entrance
       setTimeout(() => {
-        card.style.transition = 'opacity 0.5s cubic-bezier(0.22,1,0.36,1), transform 0.5s cubic-bezier(0.22,1,0.36,1)';
-        card.style.opacity = '1';
-        card.style.transform = 'translateY(0)';
-      }, 300 + i * 80);
-    });
+        const offset = navbar.offsetHeight + 16;
+        const top = resultsSection.getBoundingClientRect().top + window.scrollY - offset;
+        smoothScrollTo(top, 700);
+      }, 200);
+    }
 
-    // Animate bars after cards appear
-    setTimeout(() => {
-      grid.querySelectorAll('.breakdown-bar-fill').forEach(bar => {
-        bar.style.width = bar.dataset.pct + '%';
+    function animateATSScore(score, grade) {
+      const numEl = document.getElementById('ats-score-num');
+      const ringFill = document.getElementById('ats-ring-fill');
+      const gradeText = document.getElementById('ats-grade-text');
+      const circumference = 2 * Math.PI * 70;
+
+      const offset = circumference - (score / 100) * circumference;
+      setTimeout(() => { ringFill.style.strokeDashoffset = offset; }, 400);
+
+      const duration = 1800;
+      const start = performance.now();
+      function ease(t) { return t === 1 ? 1 : 1 - Math.pow(2, -10 * t); }
+      function tick(now) {
+        const progress = Math.min((now - start) / duration, 1);
+        numEl.textContent = Math.floor(ease(progress) * score);
+        if (progress < 1) requestAnimationFrame(tick);
+        else numEl.textContent = score;
+      }
+      setTimeout(() => requestAnimationFrame(tick), 600);
+
+      if (score >= 80) gradeText.textContent = 'Excellent — Your resume is highly optimized.';
+      else if (score >= 60) gradeText.textContent = 'Good — Your resume has solid foundations.';
+      else if (score >= 40) gradeText.textContent = 'Fair — There is room for improvement.';
+      else gradeText.textContent = 'Needs work — Significant improvements recommended.';
+    }
+
+    function renderBreakdown(breakdown, jdAnalysis) {
+      const grid = document.getElementById('breakdown-grid');
+      grid.innerHTML = '';
+
+      const items = jdAnalysis && jdAnalysis.breakdown
+        ? Object.values(jdAnalysis.breakdown)
+        : Object.values(breakdown);
+
+      items.forEach((item, i) => {
+        const card = document.createElement('div');
+        card.className = 'breakdown-card';
+        const pct = jdAnalysis && jdAnalysis.breakdown
+          ? (item.max > 0 ? (item.score / item.max) * 100 : 0)
+          : item.score;
+        card.style.opacity = '0';
+        card.style.transform = 'translateY(16px)';
+
+        card.innerHTML = `
+          <div class="bd-label">${item.label}</div>
+          <div class="bd-score">${item.score}</div>
+          <div class="bd-max">${jdAnalysis ? '/ ' + item.max : item.weight}</div>
+          <div class="breakdown-bar"><div class="breakdown-bar-fill" style="width:0" data-pct="${pct}"></div></div>
+        `;
+        grid.appendChild(card);
+
+        setTimeout(() => {
+          card.style.transition = 'opacity 0.5s cubic-bezier(0.22,1,0.36,1), transform 0.5s cubic-bezier(0.22,1,0.36,1)';
+          card.style.opacity = '1';
+          card.style.transform = 'translateY(0)';
+        }, 300 + i * 80);
       });
-    }, 600 + items.length * 80);
-  }
-
-  function renderSkillsTags(containerId, skills) {
-    const container = document.getElementById(containerId);
-    container.innerHTML = '';
-    if (!skills || skills.length === 0) {
-      container.innerHTML = '<span style="color:var(--text-muted);font-size:0.85rem;">None detected</span>';
-      return;
-    }
-    skills.forEach((s, i) => {
-      const tag = document.createElement('span');
-      tag.className = 'skill-tag';
-      tag.textContent = s;
-      tag.style.opacity = '0';
-      tag.style.transform = 'scale(0.8)';
-      container.appendChild(tag);
 
       setTimeout(() => {
-        tag.style.transition = 'opacity 0.3s cubic-bezier(0.22,1,0.36,1), transform 0.3s cubic-bezier(0.22,1,0.36,1)';
-        tag.style.opacity = '1';
-        tag.style.transform = 'scale(1)';
-      }, 100 + i * 30);
-    });
-  }
-
-  function renderJobMatches(matches) {
-    const container = document.getElementById('job-matches');
-    container.innerHTML = '';
-    if (!matches || matches.length === 0) {
-      container.innerHTML = '<p style="color:var(--text-muted);font-size:0.85rem;">No matching jobs found in database.</p>';
-      return;
+        grid.querySelectorAll('.breakdown-bar-fill').forEach(bar => {
+          bar.style.width = bar.dataset.pct + '%';
+        });
+      }, 600 + items.length * 80);
     }
-    matches.forEach((m, i) => {
-      const card = document.createElement('div');
-      card.className = 'job-match-card';
-      card.style.opacity = '0';
-      card.style.transform = 'translateX(-12px)';
-      const title = escapeHtml(m.title);
-      const company = escapeHtml(m.company);
-      const location = escapeHtml(m.location);
-      card.innerHTML = `
-        <div class="job-match-info">
-          <h4>${title}</h4>
-          <p>${company} &mdash; ${location}</p>
-        </div>
-        <div class="job-match-pct">${m.match_percent}%</div>
-      `;
-      container.appendChild(card);
 
-      setTimeout(() => {
-        card.style.transition = 'opacity 0.5s cubic-bezier(0.22,1,0.36,1), transform 0.5s cubic-bezier(0.22,1,0.36,1)';
-        card.style.opacity = '1';
-        card.style.transform = 'translateX(0)';
-      }, 200 + i * 100);
-    });
-  }
+    function renderSkillsTags(containerId, skills) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      if (!skills || skills.length === 0) {
+        container.innerHTML = '<span style="color:var(--text-muted);font-size:0.85rem;">None detected</span>';
+        return;
+      }
+      skills.forEach((s, i) => {
+        const tag = document.createElement('span');
+        tag.className = 'skill-tag';
+        tag.textContent = s;
+        tag.style.opacity = '0';
+        tag.style.transform = 'scale(0.8)';
+        container.appendChild(tag);
 
-  function renderInsights(jdAnalysis, data) {
-    const strengthsList = document.getElementById('strengths-list');
-    const weaknessesList = document.getElementById('weaknesses-list');
-
-    const strengths = jdAnalysis ? jdAnalysis.strengths : [];
-    const weaknesses = jdAnalysis ? jdAnalysis.weaknesses : [];
-
-    strengthsList.innerHTML = '';
-    weaknessesList.innerHTML = '';
-
-    (strengths.length ? strengths : ['Resume contains relevant content']).forEach(s => {
-      const li = document.createElement('li');
-      li.textContent = s;
-      strengthsList.appendChild(li);
-    });
-
-    (weaknesses.length ? weaknesses : ['No major weaknesses detected']).forEach(w => {
-      const li = document.createElement('li');
-      li.textContent = w;
-      weaknessesList.appendChild(li);
-    });
-  }
-
-  function renderTips(tips) {
-    const list = document.getElementById('tips-list');
-    list.innerHTML = '';
-    if (!tips || tips.length === 0) {
-      list.innerHTML = '<li>Your resume looks good. Keep refining it for each application.</li>';
-      return;
+        setTimeout(() => {
+          tag.style.transition = 'opacity 0.3s cubic-bezier(0.22,1,0.36,1), transform 0.3s cubic-bezier(0.22,1,0.36,1)';
+          tag.style.opacity = '1';
+          tag.style.transform = 'scale(1)';
+        }, 100 + i * 30);
+      });
     }
-    tips.forEach(t => {
-      const li = document.createElement('li');
-      li.textContent = t;
-      list.appendChild(li);
-    });
-  }
 
+    function renderJobMatches(matches) {
+      const container = document.getElementById('job-matches');
+      container.innerHTML = '';
+      if (!matches || matches.length === 0) {
+        container.innerHTML = '<p style="color:var(--text-muted);font-size:0.85rem;">No matching jobs found in database.</p>';
+        return;
+      }
+      matches.forEach((m, i) => {
+        const card = document.createElement('div');
+        card.className = 'job-match-card';
+        card.style.opacity = '0';
+        card.style.transform = 'translateX(-12px)';
+        const title = escapeHtml(m.title);
+        const company = escapeHtml(m.company);
+        const location = escapeHtml(m.location);
+        card.innerHTML = `
+          <div class="job-match-info">
+            <h4>${title}</h4>
+            <p>${company} &mdash; ${location}</p>
+          </div>
+          <div class="job-match-pct">${m.match_percent}%</div>
+        `;
+        container.appendChild(card);
+
+        setTimeout(() => {
+          card.style.transition = 'opacity 0.5s cubic-bezier(0.22,1,0.36,1), transform 0.5s cubic-bezier(0.22,1,0.36,1)';
+          card.style.opacity = '1';
+          card.style.transform = 'translateX(0)';
+        }, 200 + i * 100);
+      });
+    }
+
+    function renderInsights(jdAnalysis, data) {
+      const strengthsList = document.getElementById('strengths-list');
+      const weaknessesList = document.getElementById('weaknesses-list');
+
+      const strengths = jdAnalysis ? jdAnalysis.strengths : [];
+      const weaknesses = jdAnalysis ? jdAnalysis.weaknesses : [];
+
+      strengthsList.innerHTML = '';
+      weaknessesList.innerHTML = '';
+
+      (strengths.length ? strengths : ['Resume contains relevant content']).forEach(s => {
+        const li = document.createElement('li');
+        li.textContent = s;
+        strengthsList.appendChild(li);
+      });
+
+      (weaknesses.length ? weaknesses : ['No major weaknesses detected']).forEach(w => {
+        const li = document.createElement('li');
+        li.textContent = w;
+        weaknessesList.appendChild(li);
+      });
+    }
+
+    function renderTips(tips) {
+      const list = document.getElementById('tips-list');
+      list.innerHTML = '';
+      if (!tips || tips.length === 0) {
+        list.innerHTML = '<li>Your resume looks good. Keep refining it for each application.</li>';
+        return;
+      }
+      tips.forEach(t => {
+        const li = document.createElement('li');
+        li.textContent = t;
+        list.appendChild(li);
+      });
+    }
 
   // ============================================
   // 9. PDF REPORT GENERATION (jsPDF)
   // ============================================
-  const downloadPdfBtn = document.getElementById('download-pdf-btn');
-  if (downloadPdfBtn) {
-    downloadPdfBtn.addEventListener('click', generatePDF);
-  }
-
-  function generatePDF() {
-    const data = window.__analysisResult;
-    if (!data) { notify('No results to export.', 'error'); return; }
-
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF();
-    const jdAnalysis = data.jd_analysis;
-    const atsScore = jdAnalysis ? jdAnalysis.ats_score : data.score.overall_score;
-
-    let y = 20;
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(22);
-    doc.text('NEXT ROLE', 20, y);
-    y += 8;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.setTextColor(120);
-    doc.text('AI Resume Scoring System — Analysis Report', 20, y);
-    y += 4;
-    doc.setDrawColor(200);
-    doc.line(20, y, 190, y);
-    y += 10;
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(16);
-    doc.setTextColor(0);
-    doc.text('ATS Score: ' + atsScore + ' / 100', 20, y);
-    y += 8;
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(10);
-    doc.text('Grade: ' + data.score.grade + '  |  Resume: ' + data.filename, 20, y);
-    y += 10;
-
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(13);
-    doc.text('Score Breakdown', 20, y);
-    y += 8;
-
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(10);
-    if (jdAnalysis && jdAnalysis.breakdown) {
-      Object.values(jdAnalysis.breakdown).forEach(item => {
-        doc.text(item.label + ':  ' + item.score + ' / ' + item.max, 24, y);
-        y += 6;
-      });
-    } else {
-      Object.values(data.score.breakdown).forEach(item => {
-        doc.text(item.label + ':  ' + item.score + '  (' + item.weight + ')', 24, y);
-        y += 6;
-      });
-    }
-    y += 6;
-
-    if (jdAnalysis && jdAnalysis.matched_skills && jdAnalysis.matched_skills.length) {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(13);
-      doc.text('Matched Skills', 20, y);
-      y += 8;
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(10);
-      doc.text(jdAnalysis.matched_skills.join(', '), 24, y, { maxWidth: 160 });
-      y += 10;
+    const downloadPdfBtn = document.getElementById('download-pdf-btn');
+    if (downloadPdfBtn) {
+      downloadPdfBtn.addEventListener('click', generatePDF);
     }
 
-    const missing = jdAnalysis ? jdAnalysis.missing_skills : data.missing_skills;
-    if (missing && missing.length) {
+    function generatePDF() {
+      const data = window.__analysisResult;
+      if (!data) { notify('No results to export.', 'error'); return; }
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      const jdAnalysis = data.jd_analysis;
+      const atsScore = jdAnalysis ? jdAnalysis.ats_score : data.score.overall_score;
+
+      let y = 20;
+
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(13);
-      doc.text('Missing Skills', 20, y);
+      doc.setFontSize(22);
+      doc.text('NEXT ROLE', 20, y);
       y += 8;
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(10);
-      doc.text(missing.join(', '), 24, y, { maxWidth: 160 });
-      y += 10;
-    }
-
-    if (y > 240) { doc.addPage(); y = 20; }
-
-    const strengths = jdAnalysis ? jdAnalysis.strengths : [];
-    if (strengths.length) {
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(13);
-      doc.text('Strengths', 20, y);
-      y += 8;
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(10);
-      strengths.forEach(s => {
-        if (y > 270) { doc.addPage(); y = 20; }
-        doc.text('- ' + s, 24, y, { maxWidth: 160 });
-        y += 6;
-      });
+      doc.setFontSize(9);
+      doc.setTextColor(120);
+      doc.text('AI Resume Scoring System — Analysis Report', 20, y);
       y += 4;
-    }
+      doc.setDrawColor(200);
+      doc.line(20, y, 190, y);
+      y += 10;
 
-    const weaknesses = jdAnalysis ? jdAnalysis.weaknesses : [];
-    if (weaknesses.length) {
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(13);
-      doc.text('Weaknesses', 20, y);
+      doc.setFontSize(16);
+      doc.setTextColor(0);
+      doc.text('ATS Score: ' + atsScore + ' / 100', 20, y);
       y += 8;
+
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(10);
-      weaknesses.forEach(w => {
-        if (y > 270) { doc.addPage(); y = 20; }
-        doc.text('- ' + w, 24, y, { maxWidth: 160 });
-        y += 6;
-      });
-      y += 4;
-    }
+      doc.text('Grade: ' + data.score.grade + '  |  Resume: ' + data.filename, 20, y);
+      y += 10;
 
-    const tips = jdAnalysis ? jdAnalysis.tips : data.score.tips;
-    if (tips && tips.length) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(13);
+      doc.text('Score Breakdown', 20, y);
+      y += 8;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      if (jdAnalysis && jdAnalysis.breakdown) {
+        Object.values(jdAnalysis.breakdown).forEach(item => {
+          doc.text(item.label + ':  ' + item.score + ' / ' + item.max, 24, y);
+          y += 6;
+        });
+      } else {
+        Object.values(data.score.breakdown).forEach(item => {
+          doc.text(item.label + ':  ' + item.score + '  (' + item.weight + ')', 24, y);
+          y += 6;
+        });
+      }
+      y += 6;
+
+      if (jdAnalysis && jdAnalysis.matched_skills && jdAnalysis.matched_skills.length) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(13);
+        doc.text('Matched Skills', 20, y);
+        y += 8;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        doc.text(jdAnalysis.matched_skills.join(', '), 24, y, { maxWidth: 160 });
+        y += 10;
+      }
+
+      const missing = jdAnalysis ? jdAnalysis.missing_skills : data.missing_skills;
+      if (missing && missing.length) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(13);
+        doc.text('Missing Skills', 20, y);
+        y += 8;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        doc.text(missing.join(', '), 24, y, { maxWidth: 160 });
+        y += 10;
+      }
+
       if (y > 240) { doc.addPage(); y = 20; }
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(13);
-      doc.text('Recommendations', 20, y);
-      y += 8;
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(10);
-      tips.forEach(t => {
-        if (y > 270) { doc.addPage(); y = 20; }
-        doc.text('- ' + t, 24, y, { maxWidth: 160 });
-        y += 6;
-      });
+
+      const strengths = jdAnalysis ? jdAnalysis.strengths : [];
+      if (strengths.length) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(13);
+        doc.text('Strengths', 20, y);
+        y += 8;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        strengths.forEach(s => {
+          if (y > 270) { doc.addPage(); y = 20; }
+          doc.text('- ' + s, 24, y, { maxWidth: 160 });
+          y += 6;
+        });
+        y += 4;
+      }
+
+      const weaknesses = jdAnalysis ? jdAnalysis.weaknesses : [];
+      if (weaknesses.length) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(13);
+        doc.text('Weaknesses', 20, y);
+        y += 8;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        weaknesses.forEach(w => {
+          if (y > 270) { doc.addPage(); y = 20; }
+          doc.text('- ' + w, 24, y, { maxWidth: 160 });
+          y += 6;
+        });
+        y += 4;
+      }
+
+      const tips = jdAnalysis ? jdAnalysis.tips : data.score.tips;
+      if (tips && tips.length) {
+        if (y > 240) { doc.addPage(); y = 20; }
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(13);
+        doc.text('Recommendations', 20, y);
+        y += 8;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        tips.forEach(t => {
+          if (y > 270) { doc.addPage(); y = 20; }
+          doc.text('- ' + t, 24, y, { maxWidth: 160 });
+          y += 6;
+        });
+      }
+
+      const pageCount = doc.getNumberOfPages();
+      for (let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+        doc.setFontSize(8);
+        doc.setTextColor(150);
+        doc.text('Generated by NextRole AI Resume Analyzer', 20, 290);
+        doc.text('Page ' + i + ' of ' + pageCount, 170, 290);
+      }
+
+      doc.save('NextRole_Report_' + Date.now() + '.pdf');
+      notify('PDF report downloaded.', 'success');
     }
-
-    const pageCount = doc.getNumberOfPages();
-    for (let i = 1; i <= pageCount; i++) {
-      doc.setPage(i);
-      doc.setFontSize(8);
-      doc.setTextColor(150);
-      doc.text('Generated by NextRole AI Resume Analyzer', 20, 290);
-      doc.text('Page ' + i + ' of ' + pageCount, 170, 290);
-    }
-
-    doc.save('NextRole_Report_' + Date.now() + '.pdf');
-    notify('PDF report downloaded.', 'success');
-  }
-
 
   // ============================================
   // 10. NEW ANALYSIS / VIEW DEMO
   // ============================================
-  const newAnalysisBtn = document.getElementById('new-analysis-btn');
-  if (newAnalysisBtn) {
-    newAnalysisBtn.addEventListener('click', () => {
-      document.getElementById('results-section').classList.add('hidden');
-      document.getElementById('insights-section').classList.add('hidden');
-      document.getElementById('download-section').classList.add('hidden');
-      document.getElementById('nav-results-link').classList.add('hidden');
+    const newAnalysisBtn = document.getElementById('new-analysis-btn');
+    if (newAnalysisBtn) {
+      newAnalysisBtn.addEventListener('click', () => {
+        document.getElementById('results-section').classList.add('hidden');
+        document.getElementById('insights-section').classList.add('hidden');
+        document.getElementById('download-section').classList.add('hidden');
+        document.getElementById('nav-results-link').classList.add('hidden');
 
-      selectedFile = null;
-      fileInput.value = '';
-      fileInfo.classList.add('hidden');
-      uploadArea.classList.remove('hidden');
-      uploadArea.style.opacity = '';
-      uploadArea.style.transform = '';
-      analyzeBtn.disabled = true;
-      if (jdTextarea) { jdTextarea.value = ''; jdCharCount.textContent = '0'; }
+        selectedFile = null;
+        fileInput.value = '';
+        fileInfo.classList.add('hidden');
+        uploadArea.classList.remove('hidden');
+        uploadArea.style.opacity = '';
+        uploadArea.style.transform = '';
+        analyzeBtn.disabled = true;
+        if (jdTextarea) { jdTextarea.value = ''; jdCharCount.textContent = '0'; }
 
-      smoothScrollTo(0, 600);
-    });
-  }
+        smoothScrollTo(0, 600);
+      });
+    }
 
-  const viewDemoBtn = document.getElementById('view-demo-btn');
-  if (viewDemoBtn) {
-    viewDemoBtn.addEventListener('click', () => {
-      const target = document.getElementById('upload-section');
-      if (target) {
-        const offset = navbar.offsetHeight + 16;
-        const top = target.getBoundingClientRect().top + window.scrollY - offset;
-        smoothScrollTo(top, 600);
-      }
-    });
-  }
+    const viewDemoBtn = document.getElementById('view-demo-btn');
+    if (viewDemoBtn) {
+      viewDemoBtn.addEventListener('click', () => {
+        const target = document.getElementById('upload-section');
+        if (target) {
+          const offset = navbar.offsetHeight + 16;
+          const top = target.getBoundingClientRect().top + window.scrollY - offset;
+          smoothScrollTo(top, 600);
+        }
+      });
+    }
+
+  } // end isSPA block
 
 
   // ============================================
-  // 11. NOTIFICATION
+  // 11. NOTIFICATION (shared)
   // ============================================
   function notify(message, type = 'info') {
     const existing = document.querySelector('.nr-notification');
@@ -948,7 +942,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
   // ============================================
-  // UTILS
+  // UTILS (shared)
   // ============================================
   function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 

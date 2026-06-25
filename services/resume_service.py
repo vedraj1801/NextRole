@@ -5,7 +5,6 @@ Orchestrates the full resume analysis pipeline.
 Now supports JD-based analysis for the SPA frontend.
 """
 
-import os
 import re
 from datetime import datetime
 from modules.resume_parser import parse_resume

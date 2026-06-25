@@ -9,6 +9,7 @@ PhraseMatcher handles multi-word skills; token matching handles single words.
 Lemmatization ensures matches like "developing" -> "develop" are caught.
 """
 
+import re
 import spacy
 from spacy.matcher import PhraseMatcher
 
@@ -49,16 +50,19 @@ TECH_SKILLS = [
     "aws", "azure", "google cloud", "gcp", "docker", "kubernetes", "k8s",
     "terraform", "ansible", "jenkins", "ci/cd", "git", "github",
     "gitlab", "bitbucket", "linux", "nginx", "apache",
+    "networking",
     # Data & AI
     "machine learning", "deep learning", "nlp", "natural language processing",
     "tensorflow", "pytorch", "keras", "scikit-learn", "pandas", "numpy",
     "matplotlib", "tableau", "data analysis", "data science",
     "computer vision", "opencv", "hugging face",
+    "statistics", "mathematics",
     # Data Engineering
     "apache spark", "hadoop", "kafka", "airflow", "snowflake",
     "etl", "data pipeline", "data warehouse",
     # Mobile
     "react native", "flutter", "dart", "swift", "kotlin", "android", "ios",
+    "mobile development", "ui/ux",
     # Other Tools
     "jira", "confluence", "figma", "photoshop", "excel", "powerpoint",
     "microsoft office", "google sheets", "notion", "slack",
@@ -74,6 +78,7 @@ TECH_SKILLS = [
     "api testing", "unit testing", "integration testing",
     # Project Management
     "agile", "scrum", "kanban", "waterfall", "pmp",
+    "product strategy", "user research", "wireframing",
     # Misc
     "microservices", "rest", "soap", "api", "socket.io", "websocket",
     "bash", "shell scripting", "powershell", "monitoring", "prometheus",
@@ -131,6 +136,11 @@ for skill in _SOFT_SINGLE:
     if doc:
         _SOFT_LEMMA_MAP[doc[0].lemma_.lower()] = skill
         _SOFT_LEMMA_MAP[skill.lower()] = skill
+
+# Pre-computed canonical lookup for O(1) skill resolution
+_CANONICAL_MAP = {}
+for skill in TECH_SKILLS + SOFT_SKILLS + CERTIFICATIONS:
+    _CANONICAL_MAP[skill.lower()] = skill
 
 # ============================================
 # PHRASE MATCHER — multi-word skills (pre-built)
@@ -212,10 +222,10 @@ def extract_skills(text):
         if lemma in doc_lemmas:
             found_soft.add(skill)
 
-    # ---- Step 3: Substring matching for soft skills in context ----
+    # ---- Step 3: Word-boundary matching for soft skills in context ----
     full_lower = text.lower()
     for skill in SOFT_SKILLS:
-        if skill in full_lower:
+        if re.search(r'\b' + re.escape(skill) + r'\b', full_lower):
             found_soft.add(skill)
 
     # ---- Step 4: Deduplicate and return ----
@@ -229,12 +239,14 @@ def extract_skills(text):
     }
 
 
-def _find_canonical(text, skill_list):
-    """Find the canonical form of a skill from our dictionary. Returns None if not found."""
+def _find_canonical(text, skill_list=None):
+    """Find the canonical form of a skill. Returns None if not found."""
     text_lower = text.lower().strip()
-    for skill in skill_list:
-        if text_lower == skill.lower():
-            return skill
+    # O(1) direct lookup first
+    if text_lower in _CANONICAL_MAP:
+        return _CANONICAL_MAP[text_lower]
+    # Fallback: substring matching for partial matches
+    for skill in skill_list or (TECH_SKILLS + SOFT_SKILLS + CERTIFICATIONS):
         if text_lower in skill.lower() or skill.lower() in text_lower:
             return skill
     return None

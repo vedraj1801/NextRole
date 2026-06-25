@@ -55,9 +55,11 @@ def save_file(file, upload_folder):
     """
     # Create unique filename using UUID
     original_name = secure_filename(file.filename)
+    if not original_name or original_name.strip() == '':
+        # Fallback if secure_filename strips everything (non-ASCII filenames)
+        original_name = 'resume_upload'
     unique_name = f"{uuid.uuid4().hex}_{original_name}"
     filepath = os.path.join(upload_folder, unique_name)
-
     file.save(filepath)
     return unique_name, filepath
 

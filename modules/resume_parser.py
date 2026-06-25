@@ -7,7 +7,6 @@ Returns a structured dict with text, page count, author, etc.
 """
 
 import os
-import re
 import PyPDF2
 
 

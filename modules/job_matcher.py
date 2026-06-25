@@ -7,6 +7,7 @@ Matches resume skills against job listings or free-text JD.
 - Experience level detection
 """
 
+import re
 import json
 import os
 import math
@@ -241,8 +242,15 @@ def match_jd(resume_skills, jd_text, resume_text=""):
     # Education score (15 pts)
     edu_keywords = ['education', 'university', 'college', 'bachelor', 'master', 'degree',
                     'b.tech', 'm.tech', 'b.sc', 'm.sc', 'phd', 'mba']
-    has_edu = any(kw in resume_text.lower() for kw in edu_keywords) if resume_text else False
-    education_score = 15 if has_edu else 5
+    edu_matches = sum(1 for kw in edu_keywords if kw in (resume_text.lower() if resume_text else ""))
+    if edu_matches >= 3:
+        education_score = 15
+    elif edu_matches >= 2:
+        education_score = 12
+    elif edu_matches >= 1:
+        education_score = 8
+    else:
+        education_score = 3
 
     # Projects score (10 pts)
     proj_keywords = ['project', 'built', 'developed', 'created', 'deployed', 'launched', 'portfolio']
@@ -250,7 +258,14 @@ def match_jd(resume_skills, jd_text, resume_text=""):
     projects_score = min(10, proj_count * 3)
 
     # Formatting score (5 pts)
-    format_score = 5 if resume_text and len(resume_text) > 200 else 2
+    format_score = 2
+    if resume_text and len(resume_text) > 200:
+        format_score += 1
+    if resume_text and resume_text.count('\n') >= 5:
+        format_score += 1
+    if resume_text and re.search(r'[•\-\*]\s', resume_text):
+        format_score += 1
+    format_score = min(5, format_score)
 
     ats_score = skills_score + experience_score + education_score + projects_score + format_score
     ats_score = min(100, max(0, ats_score))
@@ -297,7 +312,7 @@ def match_jd(resume_skills, jd_text, resume_text=""):
     if experience_score < 10:
         weaknesses.append("Experience level may not align with job requirements")
 
-    if not has_edu:
+    if edu_matches == 0:
         weaknesses.append("No education information found in resume")
 
     if projects_score < 4:
@@ -318,7 +333,7 @@ def match_jd(resume_skills, jd_text, resume_text=""):
     if projects_score < 5:
         tips.append("Include measurable project outcomes: 'Built X that reduced Y by Z%'")
 
-    if not has_edu:
+    if edu_matches == 0:
         tips.append("Add your education: degree, university, and graduation year")
 
     power_words = ['developed', 'implemented', 'designed', 'managed', 'led', 'optimized', 'architected']
