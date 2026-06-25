@@ -7,7 +7,7 @@ Routes:
   GET  /            — SPA landing page
   POST /api/analyze — JSON API for analysis (accepts resume + optional JD)
   GET  /history     — Past analyses
-  GET  /reset       — Clear session
+  POST /reset       — Clear session
 
 Run: python app.py
 """
@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from services.resume_service import analyze_resume
 
 app = Flask(__name__)
-app.secret_key = os.urandom(24)
+app.secret_key = os.environ.get('SECRET_KEY', os.urandom(24))
 
 UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'uploads')
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
@@ -109,7 +109,7 @@ def api_analyze():
     """
     JSON API endpoint.
     Accepts multipart/form-data with:
-      - resume: PDF file (required)
+      - resume: PDF or TXT file (required)
       - job_description: text (optional)
     Returns JSON with full analysis results.
     """
@@ -117,6 +117,10 @@ def api_analyze():
         return jsonify({"success": False, "error": "No file uploaded."}), 400
 
     file = request.files['resume']
+
+    if not file.filename or file.filename.strip() == '':
+        return jsonify({"success": False, "error": "No file selected."}), 400
+
     jd_text = request.form.get('job_description', '')
 
     result = analyze_resume(file, UPLOAD_FOLDER, DATA_DIR, jd_text=jd_text if jd_text.strip() else None)
@@ -153,10 +157,24 @@ def history_page():
     return render_template('history.html', history=history)
 
 
-@app.route('/reset')
+@app.route('/reset', methods=['POST'])
 def reset():
     session.pop('analysis_result', None)
     return redirect(url_for('index'))
+
+
+@app.errorhandler(404)
+def not_found(e):
+    if request.path.startswith('/api/'):
+        return jsonify({"success": False, "error": "Endpoint not found."}), 404
+    return render_template('index.html'), 404
+
+
+@app.errorhandler(500)
+def server_error(e):
+    if request.path.startswith('/api/'):
+        return jsonify({"success": False, "error": "Internal server error."}), 500
+    return render_template('index.html'), 500
 
 
 if __name__ == '__main__':
@@ -165,4 +183,7 @@ if __name__ == '__main__':
     print("  NextRole — AI Resume Analyzer")
     print("  Running at: http://127.0.0.1:5000")
     print("=" * 50 + "\n")
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    debug = os.environ.get('FLASK_DEBUG', 'true').lower() == 'true'
+    host = os.environ.get('FLASK_HOST', '127.0.0.1')
+    port = int(os.environ.get('FLASK_PORT', 5000))
+    app.run(debug=debug, host=host, port=port)
