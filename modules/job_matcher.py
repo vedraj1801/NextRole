@@ -1,23 +1,20 @@
 """
 modules/job_matcher.py
 ----------------------
-Matches resume skills against job listings using TF-IDF
-and cosine similarity from scikit-learn.
-
-Improvements:
-- Cached vectorizer and TF-IDF matrix (rebuilds only when jobs change)
-- Improved scoring: 50% TF-IDF + 35% skill overlap + 15% experience level
-- Experience level matching (junior/mid/senior)
-- Skill frequency weighting (rare skills worth more)
+Matches resume skills against job listings or free-text JD.
+- Cached TF-IDF vectorizer for job listings
+- Free-text JD skill extraction and matching
+- Experience level detection
 """
 
 import json
 import os
+import math
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 # ============================================
-# CACHE — avoids rebuilding on every request
+# CACHE
 # ============================================
 _jobs_cache = None
 _vectorizer_cache = None
@@ -26,14 +23,8 @@ _skills_freq_cache = None
 
 
 def load_jobs(data_dir):
-    """
-    Load jobs from data/jobs.json.
-    Cached after first load. Returns (jobs_list, data_hash).
-    """
     global _jobs_cache
     jobs_path = os.path.join(data_dir, 'jobs.json')
-
-    # Compute file hash to detect changes
     file_mtime = os.path.getmtime(jobs_path) if os.path.exists(jobs_path) else 0
 
     if _jobs_cache is not None and getattr(load_jobs, '_mtime', None) == file_mtime:
@@ -43,107 +34,55 @@ def load_jobs(data_dir):
         with open(jobs_path, 'r') as f:
             _jobs_cache = json.load(f)
         load_jobs._mtime = file_mtime
-
-        # Invalidate vectorizer cache when jobs change
         global _vectorizer_cache, _tfidf_matrix_cache, _skills_freq_cache
         _vectorizer_cache = None
         _tfidf_matrix_cache = None
         _skills_freq_cache = None
-
         return _jobs_cache
     except (FileNotFoundError, json.JSONDecodeError):
         return []
 
 
 def _compute_skill_frequencies(jobs):
-    """
-    Compute how often each skill appears across all jobs.
-    Rare skills get higher weight in matching (IDF-like).
-    """
     skill_count = {}
-    total_jobs = len(jobs)
+    total = len(jobs)
     for job in jobs:
-        for skill in job.get('required_skills', []):
-            s = skill.lower().strip()
-            skill_count[s] = skill_count.get(s, 0) + 1
-
-    # Rarity weight: 1/log(1 + total/count) — rare skills weigh more
-    import math
-    return {
-        skill: 1.0 / math.log(1.0 + total_jobs / count)
-        for skill, count in skill_count.items()
-    }
+        for s in job.get('required_skills', []):
+            skill_count[s.lower().strip()] = skill_count.get(s.lower().strip(), 0) + 1
+    return {s: 1.0 / math.log(1.0 + total / c) for s, c in skill_count.items()}
 
 
 def _build_tfidf_index(jobs, data_dir):
-    """
-    Build or retrieve cached TF-IDF vectorizer and matrix.
-    Rebuilds only when jobs data has changed.
-    """
     global _vectorizer_cache, _tfidf_matrix_cache, _skills_freq_cache
-
     if _vectorizer_cache is not None and _tfidf_matrix_cache is not None:
         return _vectorizer_cache, _tfidf_matrix_cache
 
-    # Create corpus from jobs
     corpus = []
     for job in jobs:
         skills_text = ' '.join(job.get('required_skills', []))
-        doc = f"{job['title']} {job['description']} {skills_text}"
-        corpus.append(doc.lower())
+        corpus.append(f"{job['title']} {job['description']} {skills_text}".lower())
 
     _vectorizer_cache = TfidfVectorizer(
-        analyzer='word',
-        ngram_range=(1, 2),
-        stop_words='english',
-        max_features=5000,
-        sublinear_tf=True  # Apply log normalization to TF
+        analyzer='word', ngram_range=(1, 2), stop_words='english',
+        max_features=5000, sublinear_tf=True
     )
-
     _tfidf_matrix_cache = _vectorizer_cache.fit_transform(corpus)
     _skills_freq_cache = _compute_skill_frequencies(jobs)
-
     return _vectorizer_cache, _tfidf_matrix_cache
 
 
 def _detect_experience_level(text):
-    """
-    Detect experience level from resume text.
-    Returns: 'junior', 'mid', 'senior', or 'unknown'
-    """
     text_lower = text.lower() if text else ""
-
-    senior_signals = ['senior', 'lead', 'principal', 'staff', 'architect', 'director', 'head of']
-    junior_signals = ['junior', 'entry level', 'fresher', 'intern', 'trainee', 'graduate', 'new grad']
-
-    senior_count = sum(1 for s in senior_signals if s in text_lower)
-    junior_count = sum(1 for s in junior_signals if s in text_lower)
-
-    if senior_count > junior_count:
+    senior = sum(1 for s in ['senior', 'lead', 'principal', 'staff', 'architect', 'director', 'head of'] if s in text_lower)
+    junior = sum(1 for s in ['junior', 'entry level', 'fresher', 'intern', 'trainee', 'graduate', 'new grad'] if s in text_lower)
+    if senior > junior:
         return 'senior'
-    elif junior_count > senior_count:
+    elif junior > senior:
         return 'junior'
     return 'mid'
 
 
 def match_jobs(resume_skills, data_dir, top_n=3, resume_text=""):
-    """
-    Match resume skills against job database.
-
-    Scoring formula:
-        50% TF-IDF cosine similarity (semantic match)
-        35% Skill overlap ratio (exact skill match, weighted by rarity)
-        15% Experience level compatibility
-
-    Parameters:
-        resume_skills: list of extracted skill strings
-        data_dir: path to data directory
-        top_n: number of results (default 3)
-        resume_text: raw resume text for experience detection
-
-    Returns:
-        list of dicts with match details
-    """
     jobs = load_jobs(data_dir)
     if not jobs:
         return []
@@ -152,18 +91,13 @@ def match_jobs(resume_skills, data_dir, top_n=3, resume_text=""):
     if not resume_doc.strip():
         return []
 
-    # Build/retrieve TF-IDF index
     vectorizer, tfidf_matrix = _build_tfidf_index(jobs, data_dir)
     skills_freq = _skills_freq_cache or {}
 
-    # Compute TF-IDF similarity
     resume_vector = vectorizer.transform([resume_doc])
     similarities = cosine_similarity(resume_vector, tfidf_matrix).flatten()
-
-    # Detect resume experience level
     resume_level = _detect_experience_level(resume_text)
 
-    # Map job experience levels
     level_compat = {
         'junior': {'junior': 1.0, 'mid': 0.6, 'senior': 0.2},
         'mid':    {'junior': 0.7, 'mid': 1.0, 'senior': 0.7},
@@ -175,24 +109,20 @@ def match_jobs(resume_skills, data_dir, top_n=3, resume_text=""):
 
     for i, job in enumerate(jobs):
         tfidf_score = float(similarities[i])
-
         job_skills = {s.lower().strip() for s in job.get('required_skills', [])}
         matched = resume_skills_lower & job_skills
         missing = job_skills - resume_skills_lower
 
-        # Weighted skill overlap (rare skills count more)
         if job_skills:
-            weighted_overlap = sum(skills_freq.get(s, 1.0) for s in matched)
+            weighted = sum(skills_freq.get(s, 1.0) for s in matched)
             max_possible = sum(skills_freq.get(s, 1.0) for s in job_skills)
-            skill_ratio = weighted_overlap / max_possible if max_possible > 0 else 0
+            skill_ratio = weighted / max_possible if max_possible > 0 else 0
         else:
             skill_ratio = 0
 
-        # Experience level compatibility
         job_level = job.get('experience_level', 'mid')
         level_score = level_compat.get(resume_level, {}).get(job_level, 0.5)
 
-        # Combined score: 50% TF-IDF + 35% skill overlap + 15% experience
         combined = (0.50 * tfidf_score) + (0.35 * skill_ratio) + (0.15 * level_score)
         match_percent = round(min(combined * 100, 99))
 
@@ -219,15 +149,193 @@ def match_jobs(resume_skills, data_dir, top_n=3, resume_text=""):
 
 
 def get_missing_skills_for_top_jobs(resume_skills, data_dir):
-    """
-    Aggregate all missing skills across top 5 job matches.
-    Returns deduplicated list sorted by frequency (most common first).
-    """
     matches = match_jobs(resume_skills, data_dir, top_n=5)
     missing_count = {}
     for match in matches:
         for skill in match["missing_skills"]:
             missing_count[skill] = missing_count.get(skill, 0) + 1
-
-    # Sort by how many jobs require this skill
     return sorted(missing_count.keys(), key=lambda s: missing_count[s], reverse=True)
+
+
+# ============================================
+# JD-BASED MATCHING (new for SPA)
+# ============================================
+
+# Common skills to look for in JD text
+_SKILL_KEYWORDS = [
+    'python', 'java', 'javascript', 'typescript', 'c++', 'c#', 'go', 'rust', 'ruby', 'php', 'swift', 'kotlin',
+    'react', 'angular', 'vue', 'next.js', 'node.js', 'express', 'django', 'flask', 'fastapi', 'spring',
+    'html', 'css', 'sass', 'tailwind', 'bootstrap',
+    'sql', 'postgresql', 'mysql', 'mongodb', 'redis', 'elasticsearch', 'dynamodb', 'cassandra',
+    'aws', 'azure', 'gcp', 'docker', 'kubernetes', 'terraform', 'ansible', 'jenkins', 'ci/cd',
+    'git', 'linux', 'bash', 'shell',
+    'machine learning', 'deep learning', 'nlp', 'tensorflow', 'pytorch', 'scikit-learn', 'keras',
+    'pandas', 'numpy', 'matplotlib', 'spark', 'hadoop', 'kafka', 'airflow',
+    'rest api', 'graphql', 'microservices', 'redis', 'kafka',
+    'agile', 'scrum', 'jira', 'confluence',
+    'communication', 'leadership', 'team management', 'problem solving', 'critical thinking',
+    'selenium', 'pytest', 'jest', 'cypress', 'junit',
+    'figma', 'sketch', 'adobe xd', 'ui/ux',
+    'blockchain', 'solidity', 'web3', 'ethereum',
+    'penetration testing', 'network security', 'firewall', 'siem',
+]
+
+
+def match_jd(resume_skills, jd_text, resume_text=""):
+    """
+    Match resume skills against a free-text job description.
+
+    Returns:
+        ats_score: int 0-100
+        breakdown: dict with sub-scores
+        matched_skills: list of skills found in both resume and JD
+        missing_skills: list of skills in JD but not in resume
+        strengths: list of strength strings
+        weaknesses: list of weakness strings
+        tips: list of improvement tips
+    """
+    if not jd_text or not jd_text.strip():
+        return None
+
+    jd_lower = jd_text.lower()
+    resume_skills_lower = {s.lower() for s in resume_skills}
+
+    # Extract skills mentioned in JD
+    jd_skills = set()
+    for skill in _SKILL_KEYWORDS:
+        if skill in jd_lower:
+            jd_skills.add(skill)
+
+    # Also extract multi-word skills via n-gram matching
+    jd_words = set(jd_lower.split())
+    for skill in resume_skills_lower:
+        if skill in jd_lower:
+            jd_skills.add(skill)
+
+    # Match
+    matched = resume_skills_lower & jd_skills
+    missing = jd_skills - resume_skills_lower
+
+    # --- ATS Score Breakdown (total = 100) ---
+    # Skills Match: 50 points
+    # Experience: 20 points
+    # Education: 15 points
+    # Projects: 10 points
+    # Formatting: 5 points
+
+    # Skills score (50 pts)
+    if jd_skills:
+        skill_ratio = len(matched) / len(jd_skills)
+    else:
+        skill_ratio = 0.5  # If no JD skills detected, neutral score
+    skills_score = round(skill_ratio * 50)
+
+    # Experience score (20 pts)
+    resume_level = _detect_experience_level(resume_text)
+    jd_level = _detect_experience_level(jd_text)
+    level_compat = {'junior': {'junior': 1.0, 'mid': 0.5, 'senior': 0.2},
+                    'mid': {'junior': 0.7, 'mid': 1.0, 'senior': 0.6},
+                    'senior': {'junior': 0.3, 'mid': 0.7, 'senior': 1.0}}
+    exp_ratio = level_compat.get(resume_level, {}).get(jd_level, 0.5)
+    experience_score = round(exp_ratio * 20)
+
+    # Education score (15 pts)
+    edu_keywords = ['education', 'university', 'college', 'bachelor', 'master', 'degree',
+                    'b.tech', 'm.tech', 'b.sc', 'm.sc', 'phd', 'mba']
+    has_edu = any(kw in resume_text.lower() for kw in edu_keywords) if resume_text else False
+    education_score = 15 if has_edu else 5
+
+    # Projects score (10 pts)
+    proj_keywords = ['project', 'built', 'developed', 'created', 'deployed', 'launched', 'portfolio']
+    proj_count = sum(1 for kw in proj_keywords if kw in (resume_text.lower() if resume_text else ""))
+    projects_score = min(10, proj_count * 3)
+
+    # Formatting score (5 pts)
+    format_score = 5 if resume_text and len(resume_text) > 200 else 2
+
+    ats_score = skills_score + experience_score + education_score + projects_score + format_score
+    ats_score = min(100, max(0, ats_score))
+
+    breakdown = {
+        "skills_match": {"score": skills_score, "max": 50, "label": "Skills Match"},
+        "experience": {"score": experience_score, "max": 20, "label": "Experience"},
+        "education": {"score": education_score, "max": 15, "label": "Education"},
+        "projects": {"score": projects_score, "max": 10, "label": "Projects"},
+        "formatting": {"score": format_score, "max": 5, "label": "Formatting"},
+    }
+
+    # Strengths
+    strengths = []
+    if skills_score >= 35:
+        strengths.append("Strong technical skills alignment with job requirements")
+    elif skills_score >= 20:
+        strengths.append("Good technical skill coverage")
+
+    if experience_score >= 15:
+        strengths.append("Experience level matches job requirements")
+
+    if education_score >= 10:
+        strengths.append("Education background is relevant")
+
+    if projects_score >= 6:
+        strengths.append("Strong project portfolio demonstrated")
+
+    if len(matched) >= 5:
+        strengths.append(f"Matches {len(matched)} required skills from job description")
+
+    if not strengths:
+        strengths.append("Resume contains some relevant content")
+
+    # Weaknesses
+    weaknesses = []
+    if skills_score < 25:
+        weaknesses.append("Missing several key technical skills from job description")
+
+    if missing:
+        top_missing = sorted(list(missing))[:5]
+        weaknesses.append(f"Missing skills: {', '.join(top_missing)}")
+
+    if experience_score < 10:
+        weaknesses.append("Experience level may not align with job requirements")
+
+    if not has_edu:
+        weaknesses.append("No education information found in resume")
+
+    if projects_score < 4:
+        weaknesses.append("Limited project experience demonstrated")
+
+    if len(resume_text or "") < 500:
+        weaknesses.append("Resume content is too brief — add more detail")
+
+    # Tips
+    tips = []
+    if missing:
+        top_missing = sorted(list(missing))[:3]
+        tips.append(f"Add these skills to your resume: {', '.join(top_missing)}")
+
+    if skills_score < 30:
+        tips.append("Tailor your resume by adding keywords from the job description")
+
+    if projects_score < 5:
+        tips.append("Include measurable project outcomes: 'Built X that reduced Y by Z%'")
+
+    if not has_edu:
+        tips.append("Add your education: degree, university, and graduation year")
+
+    power_words = ['developed', 'implemented', 'designed', 'managed', 'led', 'optimized', 'architected']
+    has_power = any(pw in (resume_text.lower() if resume_text else "") for pw in power_words)
+    if not has_power:
+        tips.append("Use action verbs: Developed, Implemented, Designed, Managed, Led, Optimized")
+
+    tips.append("Quantify achievements: 'Improved performance by 40%' instead of 'Improved performance'")
+
+    return {
+        "ats_score": ats_score,
+        "breakdown": breakdown,
+        "matched_skills": sorted(list(matched)),
+        "missing_skills": sorted(list(missing)),
+        "jd_skills_detected": sorted(list(jd_skills)),
+        "strengths": strengths,
+        "weaknesses": weaknesses,
+        "tips": tips,
+    }
