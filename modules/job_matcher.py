@@ -1,47 +1,36 @@
-"""
-modules/job_matcher.py
-----------------------
-Matches resume skills against job listings or free-text JD.
-- Cached TF-IDF vectorizer for job listings
-- Free-text JD skill extraction and matching
-- Experience level detection
-"""
-
 import re
 import json
 import os
 import math
+import threading
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
-
-# ============================================
-# CACHE
-# ============================================
 _jobs_cache = None
 _vectorizer_cache = None
 _tfidf_matrix_cache = None
 _skills_freq_cache = None
+_cache_lock = threading.Lock()
 
 
 def load_jobs(data_dir):
-    global _jobs_cache
+    global _jobs_cache, _vectorizer_cache, _tfidf_matrix_cache, _skills_freq_cache
     jobs_path = os.path.join(data_dir, 'jobs.json')
     file_mtime = os.path.getmtime(jobs_path) if os.path.exists(jobs_path) else 0
 
-    if _jobs_cache is not None and getattr(load_jobs, '_mtime', None) == file_mtime:
-        return _jobs_cache
+    with _cache_lock:
+        if _jobs_cache is not None and getattr(load_jobs, '_mtime', None) == file_mtime:
+            return _jobs_cache
 
-    try:
-        with open(jobs_path, 'r') as f:
-            _jobs_cache = json.load(f)
-        load_jobs._mtime = file_mtime
-        global _vectorizer_cache, _tfidf_matrix_cache, _skills_freq_cache
-        _vectorizer_cache = None
-        _tfidf_matrix_cache = None
-        _skills_freq_cache = None
-        return _jobs_cache
-    except (FileNotFoundError, json.JSONDecodeError):
-        return []
+        try:
+            with open(jobs_path, 'r') as f:
+                _jobs_cache = json.load(f)
+            load_jobs._mtime = file_mtime
+            _vectorizer_cache = None
+            _tfidf_matrix_cache = None
+            _skills_freq_cache = None
+            return _jobs_cache
+        except (FileNotFoundError, json.JSONDecodeError):
+            return []
 
 
 def _compute_skill_frequencies(jobs):
@@ -53,23 +42,24 @@ def _compute_skill_frequencies(jobs):
     return {s: 1.0 / math.log(1.0 + total / c) for s, c in skill_count.items()}
 
 
-def _build_tfidf_index(jobs, data_dir):
+def _build_tfidf_index(jobs):
     global _vectorizer_cache, _tfidf_matrix_cache, _skills_freq_cache
-    if _vectorizer_cache is not None and _tfidf_matrix_cache is not None:
+    with _cache_lock:
+        if _vectorizer_cache is not None and _tfidf_matrix_cache is not None:
+            return _vectorizer_cache, _tfidf_matrix_cache
+
+        corpus = []
+        for job in jobs:
+            skills_text = ' '.join(job.get('required_skills', []))
+            corpus.append(f"{job['title']} {job['description']} {skills_text}".lower())
+
+        _vectorizer_cache = TfidfVectorizer(
+            analyzer='word', ngram_range=(1, 2), stop_words='english',
+            max_features=5000, sublinear_tf=True
+        )
+        _tfidf_matrix_cache = _vectorizer_cache.fit_transform(corpus)
+        _skills_freq_cache = _compute_skill_frequencies(jobs)
         return _vectorizer_cache, _tfidf_matrix_cache
-
-    corpus = []
-    for job in jobs:
-        skills_text = ' '.join(job.get('required_skills', []))
-        corpus.append(f"{job['title']} {job['description']} {skills_text}".lower())
-
-    _vectorizer_cache = TfidfVectorizer(
-        analyzer='word', ngram_range=(1, 2), stop_words='english',
-        max_features=5000, sublinear_tf=True
-    )
-    _tfidf_matrix_cache = _vectorizer_cache.fit_transform(corpus)
-    _skills_freq_cache = _compute_skill_frequencies(jobs)
-    return _vectorizer_cache, _tfidf_matrix_cache
 
 
 def _detect_experience_level(text):
@@ -92,7 +82,7 @@ def match_jobs(resume_skills, data_dir, top_n=3, resume_text=""):
     if not resume_doc.strip():
         return []
 
-    vectorizer, tfidf_matrix = _build_tfidf_index(jobs, data_dir)
+    vectorizer, tfidf_matrix = _build_tfidf_index(jobs)
     skills_freq = _skills_freq_cache or {}
 
     resume_vector = vectorizer.transform([resume_doc])
@@ -162,23 +152,59 @@ def get_missing_skills_for_top_jobs(resume_skills, data_dir):
 # JD-BASED MATCHING (new for SPA)
 # ============================================
 
-# Common skills to look for in JD text
+# Common skills to look for in JD text — aligned with TECH_SKILLS
 _SKILL_KEYWORDS = [
-    'python', 'java', 'javascript', 'typescript', 'c++', 'c#', 'go', 'rust', 'ruby', 'php', 'swift', 'kotlin',
-    'react', 'angular', 'vue', 'next.js', 'node.js', 'express', 'django', 'flask', 'fastapi', 'spring',
-    'html', 'css', 'sass', 'tailwind', 'bootstrap',
-    'sql', 'postgresql', 'mysql', 'mongodb', 'redis', 'elasticsearch', 'dynamodb', 'cassandra',
-    'aws', 'azure', 'gcp', 'docker', 'kubernetes', 'terraform', 'ansible', 'jenkins', 'ci/cd',
-    'git', 'linux', 'bash', 'shell',
-    'machine learning', 'deep learning', 'nlp', 'tensorflow', 'pytorch', 'scikit-learn', 'keras',
-    'pandas', 'numpy', 'matplotlib', 'spark', 'hadoop', 'kafka', 'airflow',
-    'rest api', 'graphql', 'microservices', 'redis', 'kafka',
-    'agile', 'scrum', 'jira', 'confluence',
-    'communication', 'leadership', 'team management', 'problem solving', 'critical thinking',
-    'selenium', 'pytest', 'jest', 'cypress', 'junit',
-    'figma', 'sketch', 'adobe xd', 'ui/ux',
-    'blockchain', 'solidity', 'web3', 'ethereum',
-    'penetration testing', 'network security', 'firewall', 'siem',
+    # Programming Languages
+    'python', 'java', 'javascript', 'typescript', 'c++', 'c#', 'ruby', 'go',
+    'rust', 'kotlin', 'swift', 'scala', 'php', 'r', 'matlab', 'perl',
+    # Frontend
+    'html', 'css', 'react', 'angular', 'vue.js', 'vue', 'svelte',
+    'next.js', 'nextjs', 'tailwind css', 'sass', 'bootstrap',
+    'jquery', 'redux', 'graphql', 'responsive design',
+    # Backend
+    'node.js', 'nodejs', 'express', 'django', 'flask', 'fastapi',
+    'spring boot', 'rails', 'laravel', 'asp.net', 'rest api', 'restful api',
+    'grpc',
+    # Databases
+    'sql', 'mysql', 'postgresql', 'mongodb', 'redis', 'elasticsearch',
+    'cassandra', 'dynamodb', 'firebase', 'sqlite', 'oracle', 'mariadb',
+    # Cloud & DevOps
+    'aws', 'azure', 'google cloud', 'gcp', 'docker', 'kubernetes', 'k8s',
+    'terraform', 'ansible', 'jenkins', 'ci/cd', 'git', 'github',
+    'gitlab', 'bitbucket', 'linux', 'nginx', 'apache',
+    # Data & AI
+    'machine learning', 'deep learning', 'nlp', 'natural language processing',
+    'tensorflow', 'pytorch', 'keras', 'scikit-learn', 'pandas', 'numpy',
+    'matplotlib', 'tableau', 'data analysis', 'data science',
+    'computer vision', 'opencv', 'hugging face',
+    'statistics', 'mathematics',
+    # Data Engineering
+    'apache spark', 'hadoop', 'kafka', 'airflow', 'snowflake',
+    'etl', 'data pipeline', 'data warehouse',
+    # Mobile
+    'react native', 'flutter', 'dart', 'android', 'ios',
+    'mobile development', 'ui/ux',
+    # Other Tools
+    'jira', 'confluence', 'figma', 'photoshop', 'excel', 'powerpoint',
+    'microsoft office', 'google sheets', 'notion', 'slack',
+    'visual studio code', 'intellij', 'pycharm', 'postman',
+    # Security
+    'network security', 'penetration testing', 'firewall', 'siem',
+    'cryptography', 'owasp', 'compliance', 'incident response',
+    'vulnerability assessment', 'risk assessment',
+    # Web3
+    'solidity', 'web3.js', 'ethereum', 'blockchain', 'smart contracts',
+    # Testing
+    'selenium', 'pytest', 'jest', 'mocha', 'junit', 'cypress',
+    'api testing', 'unit testing', 'integration testing',
+    # Project Management
+    'agile', 'scrum', 'kanban', 'waterfall', 'pmp',
+    'product strategy', 'user research', 'wireframing',
+    # Misc
+    'microservices', 'rest', 'soap', 'api', 'socket.io', 'websocket',
+    'bash', 'shell scripting', 'powershell', 'monitoring', 'prometheus',
+    'grafana', 'splunk', 'devops', 'site reliability', 'sre',
+    'technical documentation', 'system design', 'architecture',
 ]
 
 
@@ -201,15 +227,15 @@ def match_jd(resume_skills, jd_text, resume_text=""):
     jd_lower = jd_text.lower()
     resume_skills_lower = {s.lower() for s in resume_skills}
 
-    # Extract skills mentioned in JD
+    # Extract skills mentioned in JD using word-boundary matching
     jd_skills = set()
     for skill in _SKILL_KEYWORDS:
-        if skill in jd_lower:
+        if re.search(r'\b' + re.escape(skill) + r'\b', jd_lower):
             jd_skills.add(skill)
 
-    # Also extract multi-word skills via substring matching
+    # Also extract multi-word skills from resume via word-boundary matching
     for skill in resume_skills_lower:
-        if skill in jd_lower:
+        if re.search(r'\b' + re.escape(skill) + r'\b', jd_lower):
             jd_skills.add(skill)
 
     # Match

@@ -1,10 +1,3 @@
-"""
-utils/text_cleaner.py
----------------------
-Cleans and normalizes extracted resume text for NLP processing.
-Also extracts structured data: contact info, education, experience.
-"""
-
 import re
 
 
@@ -31,7 +24,7 @@ def remove_noise(text):
     """
     text = re.sub(r'https?://\S+|www\.\S+', ' ', text)
     text = re.sub(r'\S+@\S+\.\S+', ' ', text)
-    text = re.sub(r'[\+]?[\d\-\(\)\s]{7,15}', ' ', text)
+    text = re.sub(r'[\+]?\d[\d\-\(\)\s]{6,14}\d', ' ', text)
     text = re.sub(r'[^a-z0-9\.\-\+/&#]', ' ', text)
     return text
 
@@ -46,6 +39,9 @@ def extract_sections(text):
     Split resume into sections based on common headers.
     Returns dict of section_name -> section_text.
     """
+    if not text:
+        return {}
+
     section_patterns = {
         'skills': r'(?:skills?|technical skills?|technologies?|competencies?|proficiencies?)',
         'experience': r'(?:experience|work experience|employment|work history|professional experience)',

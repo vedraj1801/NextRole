@@ -1,27 +1,18 @@
-"""
-app.py — NextRole Flask Application
-====================================
-Single-page AI Resume Analyzer with B&W premium UI.
-
-Routes:
-  GET  /            — SPA landing page
-  POST /api/analyze — JSON API for analysis (accepts resume + optional JD)
-  GET  /history     — Past analyses
-  POST /reset       — Clear session
-
-Run: python app.py
-"""
-
 import os
+import sys
 import json
+import secrets
 import sqlite3
+import time
 from datetime import datetime
 from flask import Flask, render_template, request, redirect, url_for, session, jsonify
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from services.resume_service import analyze_resume
 
 app = Flask(__name__)
-app.secret_key = os.environ.get('SECRET_KEY', 'nextrole-dev-key-change-in-production')
+app.secret_key = os.environ.get('SECRET_KEY') or secrets.token_hex(32)
 
 UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'uploads')
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
@@ -30,11 +21,10 @@ DATABASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'database.db
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
-app.config['MAX_CONTENT_LENGTH'] = 10 * 1024 * 1024
+app.config['MAX_CONTENT_LENGTH'] = 10 * 1024 * 1024  # 10MB max
 
 
 def get_db():
-    """Get a database connection with row factory enabled."""
     conn = sqlite3.connect(DATABASE)
     conn.row_factory = sqlite3.Row
     return conn
@@ -43,6 +33,7 @@ def get_db():
 def init_db():
     conn = get_db()
     c = conn.cursor()
+    c.execute('PRAGMA journal_mode=WAL')
     c.execute('''CREATE TABLE IF NOT EXISTS resumes (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         filename TEXT NOT NULL,
@@ -57,6 +48,11 @@ def init_db():
         skills TEXT,
         recommended_roles TEXT,
         FOREIGN KEY (resume_id) REFERENCES resumes(id)
+    )''')
+    c.execute('''CREATE TABLE IF NOT EXISTS rate_limits (
+        ip TEXT PRIMARY KEY,
+        request_count INTEGER DEFAULT 1,
+        window_start TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )''')
     conn.commit()
     conn.close()
@@ -102,6 +98,39 @@ def get_history(limit=20):
     return history
 
 
+RATE_LIMIT_MAX = 10  # max requests per hour
+RATE_LIMIT_WINDOW = 3600  # 1 hour in seconds
+
+
+def check_rate_limit(ip):
+    conn = get_db()
+    c = conn.cursor()
+    now = datetime.now()
+    window_start_str = now.isoformat()
+    c.execute('''INSERT OR IGNORE INTO rate_limits (ip, request_count, window_start)
+                 VALUES (?, 1, ?)''', (ip, window_start_str))
+    c.execute('SELECT request_count, window_start FROM rate_limits WHERE ip = ?', (ip,))
+    row = c.fetchone()
+    if not row:
+        conn.close()
+        return True
+    ws = datetime.fromisoformat(row['window_start'])
+    elapsed = (now - ws).total_seconds()
+    if elapsed > RATE_LIMIT_WINDOW:
+        c.execute('UPDATE rate_limits SET request_count = 1, window_start = ? WHERE ip = ?',
+                  (window_start_str, ip))
+        conn.commit()
+        conn.close()
+        return True
+    if row['request_count'] >= RATE_LIMIT_MAX:
+        conn.close()
+        return False
+    c.execute('UPDATE rate_limits SET request_count = request_count + 1 WHERE ip = ?', (ip,))
+    conn.commit()
+    conn.close()
+    return True
+
+
 @app.route('/')
 def index():
     return render_template('index.html')
@@ -109,13 +138,10 @@ def index():
 
 @app.route('/api/analyze', methods=['POST'])
 def api_analyze():
-    """
-    JSON API endpoint.
-    Accepts multipart/form-data with:
-      - resume: PDF or TXT file (required)
-      - job_description: text (optional)
-    Returns JSON with full analysis results.
-    """
+    client_ip = request.remote_addr or 'unknown'
+    if not check_rate_limit(client_ip):
+        return jsonify({"success": False, "error": "Rate limit exceeded. Try again later."}), 429
+
     if 'resume' not in request.files:
         return jsonify({"success": False, "error": "No file uploaded."}), 400
 
@@ -162,7 +188,6 @@ def history_page():
 
 @app.route('/reset', methods=['POST'])
 def reset():
-    session.pop('analysis_result', None)
     return redirect(url_for('index'))
 
 
@@ -190,3 +215,5 @@ if __name__ == '__main__':
     host = os.environ.get('FLASK_HOST', '127.0.0.1')
     port = int(os.environ.get('FLASK_PORT', 5000))
     app.run(debug=debug, host=host, port=port)
+else:
+    init_db()

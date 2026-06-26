@@ -1,10 +1,3 @@
-"""
-services/resume_service.py
---------------------------
-Orchestrates the full resume analysis pipeline.
-Now supports JD-based analysis for the SPA frontend.
-"""
-
 import re
 from datetime import datetime
 from modules.resume_parser import parse_resume
@@ -23,7 +16,8 @@ def _extract_name(raw_text, contact_info):
         return ""
     skip = re.compile(
         r'^(resume|cv|curriculum|contact|summary|objective|profile|'
-        r'skills|experience|education|projects|certifications)', re.IGNORECASE
+        r'skills|experience|education|projects|certifications|'
+        r'professional|about|technical|work|employment|references)', re.IGNORECASE
     )
     for line in lines[:5]:
         if skip.match(line):
@@ -62,16 +56,17 @@ def _extract_education(raw_text):
 def _extract_experience_years(raw_text):
     if not raw_text:
         return 0
+    covered_years = set()
     year_ranges = re.findall(r'20(\d{2})\s*[-–]\s*(?:20(\d{2})|present|current)', raw_text, re.IGNORECASE)
-    if not year_ranges:
-        years = [int(y) for y in re.findall(r'20(\d{2})', raw_text)]
-        return max(years) - min(years) + 1 if years else 0
-    total = 0
     for start, end in year_ranges:
         s = 2000 + int(start)
         e = 2000 + int(end) if end else datetime.now().year
-        total += e - s + 1
-    return min(total, 30)
+        for y in range(s, e + 1):
+            covered_years.add(y)
+    # Add standalone years
+    for y in re.findall(r'20(\d{2})', raw_text):
+        covered_years.add(2000 + int(y))
+    return min(len(covered_years), 30) if covered_years else 0  # cap at 30
 
 
 def _compute_text_stats(raw_text, cleaned_text):
@@ -171,9 +166,11 @@ def analyze_resume(file, upload_folder, data_dir, jd_text=None):
         return result
 
     except Exception as e:
+        import sys
+        print(f"Error during resume analysis: {e}", file=sys.stderr)
         return {
             "success": False,
-            "error": f"An unexpected error occurred during analysis: {str(e)}"
+            "error": "An unexpected error occurred during analysis. Please try again."
         }
     finally:
         cleanup_file(filepath)

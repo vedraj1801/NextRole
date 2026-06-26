@@ -1,10 +1,3 @@
-"""
-utils/file_handler.py
----------------------
-Handles PDF file uploads, validation, and safe storage.
-Ensures only PDF files under 10MB are accepted.
-"""
-
 import os
 import uuid
 from werkzeug.utils import secure_filename
@@ -24,15 +17,15 @@ def validate_file(file):
     """
     Validate uploaded file:
     1. Check if file exists
-    2. Check if extension is .pdf
+    2. Check if extension is .pdf or .txt
     3. Check file size
     Returns (is_valid, error_message)
     """
     if not file or file.filename == '':
-        return False, "No file selected. Please choose a PDF resume."
+        return False, "No file selected. Please choose a PDF or TXT resume."
 
     if not allowed_file(file.filename):
-        return False, "Invalid file type. Please upload a PDF file only."
+        return False, "Invalid file type. Please upload a PDF or TXT file."
 
     # Check file size by reading content
     file.seek(0, os.SEEK_END)
@@ -53,6 +46,7 @@ def save_file(file, upload_folder):
     Save uploaded file with a unique name to prevent collisions.
     Returns (saved_filename, filepath)
     """
+    os.makedirs(upload_folder, exist_ok=True)
     # Create unique filename using UUID
     original_name = secure_filename(file.filename)
     if not original_name or original_name.strip() == '':
@@ -67,7 +61,7 @@ def save_file(file, upload_folder):
 def cleanup_file(filepath):
     """Remove a file from disk after processing."""
     try:
-        if os.path.exists(filepath):
+        if filepath and os.path.exists(filepath):
             os.remove(filepath)
     except OSError as e:
         import sys

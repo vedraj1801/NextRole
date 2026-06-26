@@ -1,19 +1,7 @@
-"""
-modules/skill_extractor.py
---------------------------
-Uses spaCy NLP with PhraseMatcher to extract technical skills,
-soft skills, and certifications from resume text.
-
-Performance: All skill patterns are pre-computed once at module load.
-PhraseMatcher handles multi-word skills; token matching handles single words.
-Lemmatization ensures matches like "developing" -> "develop" are caught.
-"""
-
 import re
 import spacy
 from spacy.matcher import PhraseMatcher
 
-# Load spaCy model once for performance
 try:
     nlp = spacy.load("en_core_web_sm")
 except OSError:
@@ -28,7 +16,7 @@ except OSError:
         )
 
 # ============================================
-# SKILL DICTIONARIES — comprehensive lists
+# SKILL DICTIONARIES
 # ============================================
 
 TECH_SKILLS = [
@@ -157,7 +145,9 @@ def _build_patterns(skills):
     return patterns
 
 phrase_matcher.add("TECH_SKILLS", _build_patterns(TECH_SKILLS))
-phrase_matcher.add("SOFT_SKILLS", _build_patterns(SOFT_SKILLS))
+soft_patterns = _build_patterns(SOFT_SKILLS)
+if soft_patterns:
+    phrase_matcher.add("SOFT_SKILLS", soft_patterns)
 phrase_matcher.add("CERTIFICATIONS", _build_patterns(CERTIFICATIONS))
 
 
@@ -245,20 +235,20 @@ def _find_canonical(text, skill_list=None):
     # O(1) direct lookup first
     if text_lower in _CANONICAL_MAP:
         return _CANONICAL_MAP[text_lower]
-    # Fallback: substring matching for partial matches
+    # For short skills (<=3 chars), only use exact matching to avoid false positives
+    if len(text_lower) <= 3:
+        return None
+    # Fallback: word-boundary matching for partial matches
     for skill in skill_list or (TECH_SKILLS + SOFT_SKILLS + CERTIFICATIONS):
-        if text_lower in skill.lower() or skill.lower() in text_lower:
+        skill_lower = skill.lower()
+        if len(skill_lower) > 3 and (text_lower in skill_lower or skill_lower in text_lower):
             return skill
     return None
 
 
 def _deduplicate_skills(skills):
-    """Remove near-duplicate skills, keeping the more descriptive form."""
-    result = set()
-    for skill in sorted(skills, key=len):
-        if not any(skill != existing and skill in existing for existing in result):
-            result.add(skill)
-    return result
+    """Remove exact duplicate skills only. Substring-related skills are distinct."""
+    return set(skills)
 
 
 def get_skill_count_by_category(skills_dict):

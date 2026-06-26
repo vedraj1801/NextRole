@@ -1,24 +1,8 @@
-"""
-modules/resume_parser.py
-------------------------
-Extracts raw text and metadata from PDF resumes using PyPDF2.
-Also handles plain text (.txt) files directly.
-Returns a structured dict with text, page count, author, etc.
-"""
-
 import os
 import PyPDF2
 
 
 def parse_resume(filepath):
-    """
-    Extract text and metadata from a resume file.
-    Supports PDF (via PyPDF2) and TXT (direct read).
-
-    Returns:
-        (dict, None) on success — keys: text, page_count, author, title, char_count
-        (None, error_string) on failure
-    """
     ext = os.path.splitext(filepath)[1].lower()
 
     if ext == '.txt':

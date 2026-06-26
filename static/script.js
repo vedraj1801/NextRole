@@ -253,7 +253,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const y = window.scrollY;
 
     // Navbar background
-    navbar.classList.toggle('scrolled', y > 50);
+    if (navbar) navbar.classList.toggle('scrolled', y > 50);
 
     // Active section tracking
     let current = '';
@@ -278,7 +278,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }, { passive: true });
 
   // Initial call
-  onScroll();
+  if (navbar) onScroll();
 
 
   // ============================================
@@ -418,17 +418,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const loadingOverlay = document.getElementById('loading-overlay');
 
     if (analyzeBtnEl) {
+      let analyzing = false;
       analyzeBtnEl.addEventListener('click', () => {
-        if (!selectedFile) {
-          notify('Please select a resume file first.', 'error');
+        if (!selectedFile || analyzing) {
+          if (!selectedFile) notify('Please select a resume file first.', 'error');
           return;
         }
-        runAnalysis();
+        analyzing = true;
+        analyzeBtnEl.disabled = true;
+        runAnalysis().finally(() => { analyzing = false; analyzeBtnEl.disabled = false; });
       });
     }
 
     async function runAnalysis() {
-      loadingOverlay.classList.remove('hidden');
+      if (loadingOverlay) loadingOverlay.classList.remove('hidden');
       document.body.style.overflow = 'hidden';
       animateLoadingSteps();
 
@@ -440,6 +443,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
       try {
         const resp = await fetch('/api/analyze', { method: 'POST', body: fd });
+
+        if (!resp.ok) {
+          let errMsg = 'Server error (' + resp.status + '). Please try again.';
+          try {
+            const errData = await resp.json();
+            errMsg = errData.error || errMsg;
+          } catch (_) { /* non-JSON */ }
+          notify(errMsg, 'error');
+          hideLoading();
+          return;
+        }
 
         let data;
         const contentType = resp.headers.get('content-type') || '';
@@ -470,11 +484,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function hideLoading() {
-      loadingOverlay.classList.add('hidden');
+      loadingTimeouts.forEach(clearTimeout);
+      loadingTimeouts = [];
+      if (loadingOverlay) loadingOverlay.classList.add('hidden');
       document.body.style.overflow = '';
     }
 
+    let loadingTimeouts = [];
     function animateLoadingSteps() {
+      loadingTimeouts.forEach(clearTimeout);
+      loadingTimeouts = [];
       const steps = ['ls-1', 'ls-2', 'ls-3', 'ls-4'];
       const delays = [800, 1200, 1000, 800];
       steps.forEach(id => {
@@ -492,13 +511,13 @@ document.addEventListener('DOMContentLoaded', () => {
           if (curEl) { curEl.classList.remove('active'); curEl.classList.add('done'); }
           cur++;
           if (nextEl) nextEl.classList.add('active');
-          setTimeout(next, delays[cur]);
+          loadingTimeouts.push(setTimeout(next, delays[cur]));
         } else {
           const lastEl = document.getElementById(steps[cur]);
           if (lastEl) { lastEl.classList.remove('active'); lastEl.classList.add('done'); }
         }
       }
-      setTimeout(next, delays[0]);
+      loadingTimeouts.push(setTimeout(next, delays[0]));
     }
 
   // ============================================
@@ -523,21 +542,23 @@ document.addEventListener('DOMContentLoaded', () => {
       });
 
       const jdAnalysis = data.jd_analysis;
-      const atsScore = jdAnalysis ? jdAnalysis.ats_score : data.score.overall_score;
-      const breakdown = jdAnalysis ? jdAnalysis.breakdown : data.score.breakdown;
+      const score = data.score || {};
+      const skills = data.skills || {};
+      const atsScore = jdAnalysis ? jdAnalysis.ats_score : (score.overall_score || 0);
+      const breakdown = jdAnalysis ? jdAnalysis.breakdown : (score.breakdown || {});
 
-      animateATSScore(atsScore, data.score.grade);
+      animateATSScore(atsScore, score.grade || 'N/A');
       renderBreakdown(breakdown, jdAnalysis);
       renderSkillsTags('matched-skills-tags', jdAnalysis ? jdAnalysis.matched_skills : []);
-      renderSkillsTags('missing-skills-tags', jdAnalysis ? jdAnalysis.missing_skills : data.missing_skills);
+      renderSkillsTags('missing-skills-tags', jdAnalysis ? jdAnalysis.missing_skills : (data.missing_skills || []));
       renderSkillsTags('all-skills-tags', [
-        ...data.skills.technical,
-        ...data.skills.soft,
-        ...data.skills.certifications,
+        ...(skills.technical || []),
+        ...(skills.soft || []),
+        ...(skills.certifications || []),
       ]);
       renderJobMatches(data.job_matches);
       renderInsights(jdAnalysis, data);
-      renderTips(jdAnalysis ? jdAnalysis.tips : data.score.tips);
+      renderTips(jdAnalysis ? jdAnalysis.tips : (score.tips || []));
 
       setTimeout(() => {
         const offset = navbar.offsetHeight + 16;
@@ -553,22 +574,25 @@ document.addEventListener('DOMContentLoaded', () => {
       const circumference = 2 * Math.PI * 70;
 
       const offset = circumference - (score / 100) * circumference;
-      setTimeout(() => { ringFill.style.strokeDashoffset = offset; }, 400);
+      if (ringFill) setTimeout(() => { ringFill.style.strokeDashoffset = offset; }, 400);
 
       const duration = 1800;
       const start = performance.now();
       function ease(t) { return t === 1 ? 1 : 1 - Math.pow(2, -10 * t); }
       function tick(now) {
         const progress = Math.min((now - start) / duration, 1);
-        numEl.textContent = Math.floor(ease(progress) * score);
+        if (numEl) numEl.textContent = Math.floor(ease(progress) * score);
         if (progress < 1) requestAnimationFrame(tick);
-        else numEl.textContent = score;
+        else if (numEl) numEl.textContent = score;
       }
       setTimeout(() => requestAnimationFrame(tick), 600);
 
-      if (score >= 80) gradeText.textContent = 'Excellent — Your resume is highly optimized.';
-      else if (score >= 60) gradeText.textContent = 'Good — Your resume has solid foundations.';
-      else if (score >= 40) gradeText.textContent = 'Fair — There is room for improvement.';
+      if (gradeText) {
+        if (score >= 80) gradeText.textContent = 'Excellent — Your resume is highly optimized.';
+        else if (score >= 60) gradeText.textContent = 'Good — Your resume has solid foundations.';
+        else if (score >= 40) gradeText.textContent = 'Fair — There is room for improvement.';
+        else gradeText.textContent = 'Needs work — Significant improvements recommended.';
+      }
       else gradeText.textContent = 'Needs work — Significant improvements recommended.';
     }
 
@@ -590,9 +614,9 @@ document.addEventListener('DOMContentLoaded', () => {
         card.style.transform = 'translateY(16px)';
 
         card.innerHTML = `
-          <div class="bd-label">${item.label}</div>
-          <div class="bd-score">${item.score}</div>
-          <div class="bd-max">${jdAnalysis ? '/ ' + item.max : item.weight}</div>
+          <div class="bd-label">${escapeHtml(item.label)}</div>
+          <div class="bd-score">${escapeHtml(String(item.score))}</div>
+          <div class="bd-max">${jdAnalysis ? '/ ' + escapeHtml(String(item.max)) : escapeHtml(item.weight)}</div>
           <div class="breakdown-bar"><div class="breakdown-bar-fill" style="width:0" data-pct="${pct}"></div></div>
         `;
         grid.appendChild(card);
@@ -654,7 +678,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <h4>${title}</h4>
             <p>${company} &mdash; ${location}</p>
           </div>
-          <div class="job-match-pct">${m.match_percent}%</div>
+          <div class="job-match-pct">${escapeHtml(String(m.match_percent))}%</div>
         `;
         container.appendChild(card);
 
@@ -715,127 +739,152 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = window.__analysisResult;
       if (!data) { notify('No results to export.', 'error'); return; }
 
+      if (!window.jspdf) {
+        notify('PDF library failed to load. Check your internet connection.', 'error');
+        return;
+      }
+
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF();
       const jdAnalysis = data.jd_analysis;
       const atsScore = jdAnalysis ? jdAnalysis.ats_score : data.score.overall_score;
 
-      let y = 20;
+      const pageHeight = 297;
+      const margin = 20;
+      const maxLineWidth = 170;
+
+      function checkPageBreak(yPos, needed) {
+        if (yPos + needed > pageHeight - 20) {
+          doc.addPage();
+          return margin;
+        }
+        return yPos;
+      }
+
+      function addWrappedText(text, x, yPos, options) {
+        const lines = doc.splitTextToSize(text, options.maxWidth || maxLineWidth);
+        for (const line of lines) {
+          yPos = checkPageBreak(yPos, 6);
+          doc.text(line, x, yPos);
+          yPos += 6;
+        }
+        return yPos;
+      }
+
+      let y = margin;
 
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(22);
-      doc.text('NEXT ROLE', 20, y);
+      doc.text('NEXT ROLE', margin, y);
       y += 8;
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
       doc.setTextColor(120);
-      doc.text('AI Resume Scoring System — Analysis Report', 20, y);
+      doc.text('AI Resume Scoring System — Analysis Report', margin, y);
       y += 4;
       doc.setDrawColor(200);
-      doc.line(20, y, 190, y);
+      doc.line(margin, y, 190, y);
       y += 10;
 
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(16);
       doc.setTextColor(0);
-      doc.text('ATS Score: ' + atsScore + ' / 100', 20, y);
+      doc.text('ATS Score: ' + atsScore + ' / 100', margin, y);
       y += 8;
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(10);
-      doc.text('Grade: ' + data.score.grade + '  |  Resume: ' + data.filename, 20, y);
+      doc.text('Grade: ' + data.score.grade + '  |  Resume: ' + data.filename, margin, y);
       y += 10;
 
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(13);
-      doc.text('Score Breakdown', 20, y);
+      doc.text('Score Breakdown', margin, y);
       y += 8;
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(10);
       if (jdAnalysis && jdAnalysis.breakdown) {
         Object.values(jdAnalysis.breakdown).forEach(item => {
-          doc.text(item.label + ':  ' + item.score + ' / ' + item.max, 24, y);
+          y = checkPageBreak(y, 6);
+          doc.text(item.label + ':  ' + item.score + ' / ' + item.max, margin + 4, y);
           y += 6;
         });
       } else {
         Object.values(data.score.breakdown).forEach(item => {
-          doc.text(item.label + ':  ' + item.score + '  (' + item.weight + ')', 24, y);
+          y = checkPageBreak(y, 6);
+          doc.text(item.label + ':  ' + item.score + '  (' + item.weight + ')', margin + 4, y);
           y += 6;
         });
       }
       y += 6;
 
       if (jdAnalysis && jdAnalysis.matched_skills && jdAnalysis.matched_skills.length) {
+        y = checkPageBreak(y, 14);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(13);
-        doc.text('Matched Skills', 20, y);
+        doc.text('Matched Skills', margin, y);
         y += 8;
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(10);
-        doc.text(jdAnalysis.matched_skills.join(', '), 24, y, { maxWidth: 160 });
-        y += 10;
+        y = addWrappedText(jdAnalysis.matched_skills.join(', '), margin + 4, y, { maxWidth: maxLineWidth });
+        y += 4;
       }
 
       const missing = jdAnalysis ? jdAnalysis.missing_skills : data.missing_skills;
       if (missing && missing.length) {
+        y = checkPageBreak(y, 14);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(13);
-        doc.text('Missing Skills', 20, y);
+        doc.text('Missing Skills', margin, y);
         y += 8;
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(10);
-        doc.text(missing.join(', '), 24, y, { maxWidth: 160 });
-        y += 10;
+        y = addWrappedText(missing.join(', '), margin + 4, y, { maxWidth: maxLineWidth });
+        y += 4;
       }
-
-      if (y > 240) { doc.addPage(); y = 20; }
 
       const strengths = jdAnalysis ? jdAnalysis.strengths : [];
       if (strengths.length) {
+        y = checkPageBreak(y, 14);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(13);
-        doc.text('Strengths', 20, y);
+        doc.text('Strengths', margin, y);
         y += 8;
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(10);
         strengths.forEach(s => {
-          if (y > 270) { doc.addPage(); y = 20; }
-          doc.text('- ' + s, 24, y, { maxWidth: 160 });
-          y += 6;
+          y = addWrappedText('- ' + s, margin + 4, y, { maxWidth: maxLineWidth });
         });
         y += 4;
       }
 
       const weaknesses = jdAnalysis ? jdAnalysis.weaknesses : [];
       if (weaknesses.length) {
+        y = checkPageBreak(y, 14);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(13);
-        doc.text('Weaknesses', 20, y);
+        doc.text('Weaknesses', margin, y);
         y += 8;
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(10);
         weaknesses.forEach(w => {
-          if (y > 270) { doc.addPage(); y = 20; }
-          doc.text('- ' + w, 24, y, { maxWidth: 160 });
-          y += 6;
+          y = addWrappedText('- ' + w, margin + 4, y, { maxWidth: maxLineWidth });
         });
         y += 4;
       }
 
       const tips = jdAnalysis ? jdAnalysis.tips : data.score.tips;
       if (tips && tips.length) {
-        if (y > 240) { doc.addPage(); y = 20; }
+        y = checkPageBreak(y, 14);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(13);
-        doc.text('Recommendations', 20, y);
+        doc.text('Recommendations', margin, y);
         y += 8;
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(10);
         tips.forEach(t => {
-          if (y > 270) { doc.addPage(); y = 20; }
-          doc.text('- ' + t, 24, y, { maxWidth: 160 });
-          y += 6;
+          y = addWrappedText('- ' + t, margin + 4, y, { maxWidth: maxLineWidth });
         });
       }
 
@@ -844,8 +893,8 @@ document.addEventListener('DOMContentLoaded', () => {
         doc.setPage(i);
         doc.setFontSize(8);
         doc.setTextColor(150);
-        doc.text('Generated by NextRole AI Resume Analyzer', 20, 290);
-        doc.text('Page ' + i + ' of ' + pageCount, 170, 290);
+        doc.text('Generated by NextRole AI Resume Analyzer', margin, pageHeight - 10);
+        doc.text('Page ' + i + ' of ' + pageCount, 170, pageHeight - 10);
       }
 
       doc.save('NextRole_Report_' + Date.now() + '.pdf');
@@ -894,7 +943,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // ============================================
   // 11. NOTIFICATION (shared)
   // ============================================
+  let notifyTimeout;
   function notify(message, type = 'info') {
+    clearTimeout(notifyTimeout);
     const existing = document.querySelector('.nr-notification');
     if (existing) existing.remove();
 
@@ -931,7 +982,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
 
-    setTimeout(() => {
+    notifyTimeout = setTimeout(() => {
       el.style.opacity = '0';
       el.style.transform = 'translateX(-50%) translateY(-12px)';
       setTimeout(() => el.remove(), 400);
@@ -947,7 +998,8 @@ document.addEventListener('DOMContentLoaded', () => {
   function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
   function escapeHtml(str) {
-    if (!str) return '';
+    if (str == null) return '';
+    str = String(str);
     const div = document.createElement('div');
     div.textContent = str;
     return div.innerHTML;

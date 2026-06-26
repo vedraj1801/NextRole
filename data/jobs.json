@@ -27,7 +27,7 @@
     "company": "CloudScale Solutions",
     "location": "Hybrid",
     "description": "Design cloud infrastructure on AWS/Azure. Migrate legacy systems to cloud and optimize costs.",
-    "required_skills": ["aws", "azure", "terraform", "docker", "kubernetes", "python", "linux", "networking", "ci/cd", "microservices", "security"],
+    "required_skills": ["aws", "azure", "terraform", "docker", "kubernetes", "python", "linux", "networking", "ci/cd", "microservices", "network security"],
     "category": "Cloud & DevOps",
     "experience_level": "senior",
     "salary_range": "$130,000 - $170,000"

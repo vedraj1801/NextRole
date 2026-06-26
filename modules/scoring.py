@@ -1,17 +1,3 @@
-"""
-modules/scoring.py
-------------------
-Calculates a resume score out of 100 based on five weighted factors:
-
-1. Skill Match (35%)     — How many relevant skills were found
-2. Skill Diversity (15%) — Balance between technical, soft, cert
-3. Keyword Richness (20%) — Text quality: word count, vocab diversity, action verbs
-4. Resume Quality (15%)  — Formatting: sections, contact info, bullets, dates
-5. Completeness (15%)    — Contact info, education, experience mentions
-
-Each sub-score is 0-100, then weighted to produce the final score.
-"""
-
 import re
 from utils.text_cleaner import get_word_count, get_unique_words
 
@@ -27,6 +13,7 @@ def calculate_score(skills_dict, raw_text, cleaned_text):
         cleaned_text: cleaned/normalized text
     """
 
+    # TODO: maybe adjust weights later
     skill_match_score = _score_skill_match(skills_dict)
     skill_diversity_score = _score_skill_diversity(skills_dict)
     keyword_richness_score = _score_keyword_richness(cleaned_text)
