@@ -64,8 +64,11 @@ def _build_tfidf_index(jobs):
 
 def _detect_experience_level(text):
     text_lower = text.lower() if text else ""
-    senior = sum(1 for s in ['senior', 'lead', 'principal', 'staff', 'architect', 'director', 'head of'] if s in text_lower)
-    junior = sum(1 for s in ['junior', 'entry level', 'fresher', 'intern', 'trainee', 'graduate', 'new grad'] if s in text_lower)
+    senior_words = ['senior', 'lead', 'principal', 'staff', 'architect', 'director', 'head of']
+    junior_words = ['junior', 'entry level', 'fresher', 'intern', 'trainee', 'graduate', 'new grad']
+    # use word-boundary matching to avoid false positives (e.g. "senior" in "University of Pennsylvania")
+    senior = sum(1 for s in senior_words if re.search(r'\b' + re.escape(s) + r'\b', text_lower))
+    junior = sum(1 for s in junior_words if re.search(r'\b' + re.escape(s) + r'\b', text_lower))
     if senior > junior:
         return 'senior'
     elif junior > senior:

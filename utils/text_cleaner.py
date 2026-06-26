@@ -49,6 +49,10 @@ def extract_sections(text):
         'projects': r'(?:projects?|personal projects?|key projects?)',
         'certifications': r'(?:certifications?|certificates?|licenses?|credentials?)',
         'summary': r'(?:summary|objective|profile|about me)',
+        'achievements': r'(?:achievements?|accomplishments?|awards?)',
+        'volunteer': r'(?:volunteer|community service|extracurricular)',
+        'languages': r'(?:languages?|foreign languages?)',
+        'interests': r'(?:interests?|hobbies|activities)',
     }
 
     lines = text.split('\n')
@@ -117,7 +121,7 @@ def get_word_count(text):
 
 
 def get_unique_words(text):
-    """Return set of unique meaningful words (length > 2)."""
+    """Return set of unique meaningful words (length > 1 to include AI, ML, Go)."""
     if not text:
         return set()
-    return {w for w in text.split() if len(w) > 2}
+    return {w for w in text.split() if len(w) > 1}

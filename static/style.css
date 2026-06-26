@@ -1176,7 +1176,7 @@ img { max-width: 100%; display: block; }
    GRADIENT TEXT — animated gradient
    ============================================ */
 .gradient-text-animated {
-  background: linear-gradient(135deg, #a78bfa, #60a5fa, #34d399, #a78bfa);
+  background: linear-gradient(135deg, #fff, #888, #fff, #888);
   background-size: 300% 300%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -1891,6 +1891,47 @@ img { max-width: 100%; display: block; }
   .breakdown-grid { grid-template-columns: 1fr; }
 }
 
+/* --- Accessibility: skip link --- */
+.skip-link {
+  position: absolute;
+  top: -100%;
+  left: 0;
+  background: var(--white);
+  color: var(--black);
+  padding: 8px 16px;
+  z-index: 1000;
+  font-weight: 600;
+  border-radius: var(--radius-xs);
+  text-decoration: none;
+}
+.skip-link:focus {
+  top: 8px;
+}
+
+/* --- Accessibility: focus states --- */
+.upload-area:focus-visible {
+  outline: 2px solid var(--white);
+  outline-offset: 2px;
+}
+.file-remove:focus-visible {
+  outline: 2px solid var(--white);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.jd-textarea:focus-visible {
+  outline: 2px solid var(--white);
+  outline-offset: 2px;
+}
+#download-pdf-btn:focus-visible,
+#new-analysis-btn:focus-visible,
+#analyze-btn:focus-visible,
+#hero-analyze-btn:focus-visible,
+#view-demo-btn:focus-visible {
+  outline: 2px solid var(--white);
+  outline-offset: 2px;
+}
+
+/* --- Accessibility: reduced motion --- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01s !important;

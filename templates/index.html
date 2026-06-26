@@ -12,6 +12,14 @@
 </head>
 <body>
 
+  <noscript>
+    <div style="padding:2rem;text-align:center;color:#fff;background:#111;min-height:100vh;display:flex;align-items:center;justify-content:center;">
+      <p>NextRole requires JavaScript to run. Please enable JavaScript in your browser.</p>
+    </div>
+  </noscript>
+
+  <a href="#upload-section" class="skip-link">Skip to upload</a>
+
   <!-- ===== NAVIGATION ===== -->
   <nav id="navbar" class="navbar">
     <div class="nav-container">
@@ -70,7 +78,7 @@
       <div class="section-label" data-reveal>01 / Upload</div>
       <h2 class="section-title" data-reveal>Resume Upload</h2>
 
-      <div class="upload-area" id="upload-area" data-reveal>
+      <div class="upload-area" id="upload-area" data-reveal tabindex="0" role="button" aria-label="Upload resume file">
         <input type="file" id="file-input" accept=".pdf,.txt" hidden />
         <div class="upload-icon" id="upload-icon">
           <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.5">

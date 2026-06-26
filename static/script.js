@@ -366,6 +366,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (uploadArea && fileInput) {
       uploadArea.addEventListener('click', () => fileInput.click());
+      uploadArea.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+      });
       uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('drag-over'); });
       uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('drag-over'));
       uploadArea.addEventListener('drop', e => {
@@ -473,7 +476,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         window.__analysisResult = data;
-        await sleep(1500);
         hideLoading();
         renderResults(data);
 
@@ -593,7 +595,6 @@ document.addEventListener('DOMContentLoaded', () => {
         else if (score >= 40) gradeText.textContent = 'Fair — There is room for improvement.';
         else gradeText.textContent = 'Needs work — Significant improvements recommended.';
       }
-      else gradeText.textContent = 'Needs work — Significant improvements recommended.';
     }
 
     function renderBreakdown(breakdown, jdAnalysis) {

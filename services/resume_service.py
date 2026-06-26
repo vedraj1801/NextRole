@@ -63,9 +63,13 @@ def _extract_experience_years(raw_text):
         e = 2000 + int(end) if end else datetime.now().year
         for y in range(s, e + 1):
             covered_years.add(y)
-    # Add standalone years
-    for y in re.findall(r'20(\d{2})', raw_text):
-        covered_years.add(2000 + int(y))
+    # Add standalone years only if not already covered by a range
+    if not covered_years:
+        for y in re.findall(r'20(\d{2})', raw_text):
+            covered_years.add(2000 + int(y))
+    # clamp to reasonable range (no future years, no years before 2000)
+    current = datetime.now().year
+    covered_years = {y for y in covered_years if 2000 <= y <= current}
     return min(len(covered_years), 30) if covered_years else 0  # cap at 30
 
 
@@ -166,8 +170,8 @@ def analyze_resume(file, upload_folder, data_dir, jd_text=None):
         return result
 
     except Exception as e:
-        import sys
-        print(f"Error during resume analysis: {e}", file=sys.stderr)
+        import traceback
+        traceback.print_exc()
         return {
             "success": False,
             "error": "An unexpected error occurred during analysis. Please try again."

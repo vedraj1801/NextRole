@@ -24,18 +24,12 @@
       <a href="/" class="nav-logo">
         <span class="logo-icon">
           <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-            <circle cx="14" cy="14" r="12" stroke="url(#logoGrad)" stroke-width="2.5" />
-            <path d="M10 18L14 8L18 18" stroke="url(#logoGrad)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-            <circle cx="14" cy="14" r="3" fill="url(#logoGrad)" />
-            <defs>
-              <linearGradient id="logoGrad" x1="0" y1="0" x2="28" y2="28">
-                <stop stop-color="#a78bfa" />
-                <stop offset="1" stop-color="#60a5fa" />
-              </linearGradient>
-            </defs>
+            <circle cx="14" cy="14" r="12" stroke="#fff" stroke-width="2.5" />
+            <path d="M10 18L14 8L18 18" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="14" cy="14" r="3" fill="#fff" />
           </svg>
         </span>
-        <span class="logo-text">Next<span class="logo-accent">Role</span></span>
+        <span class="logo-text">NEXT ROLE</span>
       </a>
       <div class="nav-result-actions">
         <a href="{{ url_for('index') }}" class="btn btn-ghost btn-sm">
@@ -79,7 +73,7 @@
           {% if entry.recommended_roles %}
           <div class="history-roles">
             {% for role in entry.recommended_roles[:2] %}
-            <span class="history-role-tag">{{ role.title }} — {{ role.match_percent }}%</span>
+            <span class="history-role-tag">{{ role.title }}{% if role.company %} at {{ role.company }}{% endif %} — {{ role.match_percent }}%</span>
             {% endfor %}
           </div>
           {% endif %}

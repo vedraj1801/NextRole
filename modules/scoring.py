@@ -1,4 +1,5 @@
 import re
+import math
 from utils.text_cleaner import get_word_count, get_unique_words
 
 
@@ -75,22 +76,11 @@ def calculate_score(skills_dict, raw_text, cleaned_text):
 
 
 def _score_skill_match(skills_dict):
-    """Score based on number of relevant skills found."""
+    """Score based on number of relevant skills found (continuous curve)."""
     total = len(skills_dict["all_skills"])
     if total == 0:
         return 0
-    elif total <= 3:
-        return 25
-    elif total <= 5:
-        return 45
-    elif total <= 8:
-        return 65
-    elif total <= 12:
-        return 80
-    elif total <= 16:
-        return 90
-    else:
-        return min(95 + (total - 16), 100)
+    return min(round(100 * (1 - math.exp(-total / 6))), 100)
 
 
 def _score_skill_diversity(skills_dict):
@@ -99,53 +89,30 @@ def _score_skill_diversity(skills_dict):
     soft = len(skills_dict["soft"])
     cert = len(skills_dict["certifications"])
 
-    score = 0
-    if tech >= 5:
-        score += 45
-    elif tech >= 3:
-        score += 30
-    elif tech >= 1:
-        score += 15
+    tech_score = min(45, round(45 * (1 - math.exp(-tech / 4))))
+    soft_score = min(35, round(35 * (1 - math.exp(-soft / 2.5))))
+    cert_score = min(20, round(20 * (1 - math.exp(-cert / 1.5))))
 
-    if soft >= 3:
-        score += 35
-    elif soft >= 1:
-        score += 20
-
-    if cert >= 2:
-        score += 20
-    elif cert >= 1:
-        score += 10
-
-    return min(score, 100)
+    return min(tech_score + soft_score + cert_score, 100)
 
 
 def _score_keyword_richness(cleaned_text):
-    """Score based on text content quality."""
+    """Score based on text content quality (continuous)."""
     word_count = get_word_count(cleaned_text)
     unique_words = get_unique_words(cleaned_text)
 
     score = 0
 
-    # Word count scoring (ideal: 300-800 words)
-    if word_count >= 400:
-        score += 35
-    elif word_count >= 200:
-        score += 25
-    elif word_count >= 100:
-        score += 15
-    elif word_count >= 50:
-        score += 8
+    # Word count scoring — smooth curve peaking around 500 words
+    if word_count > 0:
+        wc_score = 35 * (1 - math.exp(-word_count / 300))
+        score += min(round(wc_score), 35)
 
     # Vocabulary diversity
     if word_count > 0:
         diversity_ratio = len(unique_words) / word_count
-        if diversity_ratio >= 0.6:
-            score += 30
-        elif diversity_ratio >= 0.4:
-            score += 20
-        elif diversity_ratio >= 0.2:
-            score += 10
+        div_score = 30 * min(diversity_ratio / 0.6, 1.0)
+        score += min(round(div_score), 30)
 
     # Action verbs / power words
     power_words = [
@@ -158,20 +125,14 @@ def _score_keyword_richness(cleaned_text):
     text_lower = cleaned_text.lower()
     power_count = sum(1 for pw in power_words if pw in text_lower)
 
-    if power_count >= 6:
-        score += 35
-    elif power_count >= 4:
-        score += 25
-    elif power_count >= 2:
-        score += 15
-    elif power_count >= 1:
-        score += 8
+    pw_score = 35 * (1 - math.exp(-power_count / 4))
+    score += min(round(pw_score), 35)
 
     return min(score, 100)
 
 
 def _score_resume_quality(raw_text):
-    """Score based on structural quality of the resume."""
+    """Score based on structural quality of the resume (continuous)."""
     if not raw_text:
         return 0
 
@@ -182,16 +143,12 @@ def _score_resume_quality(raw_text):
     section_keywords = [
         'experience', 'education', 'skills', 'project',
         'summary', 'objective', 'certification', 'contact',
-        'work history', 'employment', 'achievements',
+        'work history', 'employment', 'achievements', 'volunteer',
+        'languages', 'interests', 'awards', 'references',
     ]
     sections_found = sum(1 for kw in section_keywords if kw in text_lower)
-
-    if sections_found >= 5:
-        score += 35
-    elif sections_found >= 3:
-        score += 25
-    elif sections_found >= 1:
-        score += 10
+    sec_score = 35 * (1 - math.exp(-sections_found / 3))
+    score += min(round(sec_score), 35)
 
     # Bullet points
     if re.search(r'[•\-\*]\s', raw_text) or re.search(r'\n\s*[-•*]\s', raw_text):
@@ -207,16 +164,14 @@ def _score_resume_quality(raw_text):
 
     # Line breaks (structured formatting)
     line_count = raw_text.count('\n')
-    if line_count >= 10:
-        score += 15
-    elif line_count >= 5:
-        score += 8
+    line_score = 15 * (1 - math.exp(-line_count / 8))
+    score += min(round(line_score), 15)
 
     return min(score, 100)
 
 
 def _score_completeness(raw_text):
-    """Score based on presence of essential resume sections."""
+    """Score based on presence of essential resume sections (continuous)."""
     if not raw_text:
         return 0
 
@@ -227,8 +182,9 @@ def _score_completeness(raw_text):
     if re.search(r'\S+@\S+\.\S+', raw_text):
         score += 25
 
-    # Phone number
-    if re.search(r'[\+]?[\d\-\(\)\s]{7,15}', raw_text):
+    # Phone number (stricter: must have 7+ digits, allow common separators)
+    digits_only = re.sub(r'[^\d]', '', raw_text)
+    if re.search(r'[\+]?\d[\d\-\(\)\s]{7,15}\d', raw_text) and len(digits_only) >= 7:
         score += 20
 
     # Education mention
@@ -236,7 +192,7 @@ def _score_completeness(raw_text):
         score += 25
 
     # Experience / work history
-    if any(kw in text_lower for kw in ['experience', 'worked', 'employment', 'position', 'role', 'intern']):
+    if any(kw in text_lower for kw in ['experience', 'worked', 'employment', 'position', 'role', 'intern', 'project']):
         score += 20
 
     # LinkedIn or portfolio
